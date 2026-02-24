@@ -1,0 +1,25 @@
+﻿namespace IFS.Service.WebApi.DataTransferObjects.In;
+
+public record PostWorkOrderDto(
+ string? OriginatingSystemId,
+ string? ErrDescr,
+ string? ErrDescrLo,
+ string? ReportedBy,
+ string? PriorityId,
+ string? OrgCode,
+ string? ErrDiscoverCode,
+ string? MchCode,
+ string? MchCodeContract,
+ string? ErrCause,
+ string? Contract,
+ string? PhoneNo,
+ string? EMail,
+ string? CustomerNo,
+ string? ContractId,
+ int? LineNo,
+ string? RegDate,
+ string? ReferenceNo,
+ string? Contact,
+ string? WorkTypeId,
+ string? LatestFinish,
+ string? WorkMasterSignId);

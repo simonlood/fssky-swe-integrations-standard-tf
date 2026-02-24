@@ -1,0 +1,240 @@
+{
+    "openapi": "3.0.4",
+    "info": {
+        "title": "IFS Supplier Api",
+        "description": " Internal version 0.0.1",
+        "version": "v1"
+    },
+    "paths": {
+        "/Supplier/GeneralInfo": {
+            "get": {
+                "tags": ["Supplier"],
+                "summary": "Get Supplier General Info",
+                "description": "Get supplier general info from IFS",
+                "parameters": [
+                    {
+                        "name": "supplierId",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    },
+                    "400": {
+                        "description": "Bad Request"
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "500": {
+                        "description": "Unexpected error occurred"
+                    }
+                }
+            }
+        },
+        "/Supplier/InvoiceCompanies": {
+            "get": {
+                "tags": ["Supplier"],
+                "summary": "Get Supplier Invoice Companies",
+                "description": "Get supplier invoice companies from IFS",
+                "parameters": [
+                    {
+                        "name": "supplierId",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "company",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    },
+                    "400": {
+                        "description": "Bad Request"
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "500": {
+                        "description": "Unexpected error occurred"
+                    }
+                }
+            }
+        },
+        "/Supplier/AddressType": {
+            "get": {
+                "tags": ["Supplier"],
+                "summary": "Get Supplier Address Type",
+                "description": "Get supplier address types from IFS",
+                "parameters": [
+                    {
+                        "name": "supplierId",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    },
+                    "400": {
+                        "description": "Bad Request"
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "500": {
+                        "description": "Unexpected error occurred"
+                    }
+                }
+            }
+        },
+        "/Supplier/TaxInfo": {
+            "get": {
+                "tags": ["Supplier"],
+                "summary": "Get Supplier Tax Info",
+                "description": "Get supplier tax info from IFS",
+                "parameters": [
+                    {
+                        "name": "supplierId",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "addressId",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "company",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    },
+                    "400": {
+                        "description": "Bad Request"
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "500": {
+                        "description": "Unexpected error occurred"
+                    }
+                }
+            }
+        },
+        "/Supplier/AddressDetails": {
+            "get": {
+                "tags": ["Supplier"],
+                "summary": "Get Supplier Address Details",
+                "description": "Get supplier address details from IFS",
+                "parameters": [
+                    {
+                        "name": "supplierId",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "addressId",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    },
+                    "400": {
+                        "description": "Bad Request"
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "500": {
+                        "description": "Unexpected error occurred"
+                    }
+                }
+            }
+        },
+        "/Supplier/TaxCode": {
+            "get": {
+                "tags": ["Supplier"],
+                "summary": "Get Supplier Tax Code",
+                "description": "Get supplier tax code from IFS",
+                "parameters": [
+                    {
+                        "name": "supplierId",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "company",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    },
+                    "400": {
+                        "description": "Bad Request"
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "500": {
+                        "description": "Unexpected error occurred"
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "securitySchemes": {
+            "x-api-key": {
+                "type": "apiKey",
+                "description": "AWS ApiKey scheme (x-api-key: \"{token}\")",
+                "name": "x-api-key",
+                "in": "header"
+            }
+        }
+    },
+    "security": [
+        {
+            "x-api-key": []
+        }
+    ]
+}

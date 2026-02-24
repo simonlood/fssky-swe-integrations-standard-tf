@@ -1,0 +1,465 @@
+{
+    "definition": {
+        "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+        "actions": {
+            "WorkTask_table": {
+                "type": "Scope",
+                "actions": {
+                    "Work_Task_not_exists": {
+                        "type": "If",
+                        "expression": {
+                            "and": [
+                                {
+                                    "equals": [
+                                        "@length(body('Get_GUID_by_TaskSeq')?['value'])",
+                                        0
+                                    ]
+                                }
+                            ]
+                        },
+                        "actions": {
+                            "Add_a_new_row": {
+                                "type": "Http",
+                                "inputs": {
+                                    "method": "POST",
+                                    "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_worktasks')}",
+                                    "headers": {
+                                        "Accept": "application/json",
+                                        "Prefer": "return=representation,odata.include-annotations=*"
+                                    },
+                                    "body": {
+                                        "kict_company": "@triggerBody()?['WorkTask']?['Company']",
+                                        "kict_description": "@triggerBody()?['WorkTask']?['Description']",
+                                        "kict_organizationid": "@triggerBody()?['WorkTask']?['OrganizatioId']",
+                                        "kict_reporteddate": "@triggerBody()?['WorkTask']?['ReportedDate']",
+                                        "kict_taskseq": "@triggerBody()?['WorkTask']?['TaskSeq']",
+                                        "kict_wono": "@triggerBody()?['WorkTask']?['WoNo']",
+                                        "kict_actualobjectdescription": "@triggerBody()?['WorkTask']?['ActualObjectDescription']",
+                                        "kict_actualobjectid": "@triggerBody()?['WorkTask']?['ActualObjectId']",
+                                        "kict_address1": "@triggerBody()?['WorkTask']?['Address1']",
+                                        "kict_caffkod": "@triggerBody()?['WorkTask']?['CAffkod']",
+                                        "kict_caffkoddescription": "@triggerBody()?['WorkTask']?['CAffkodDescription']",
+                                        "kict_city": "@triggerBody()?['WorkTask']?['City']",
+                                        "kict_contact": "@triggerBody()?['WorkTask']?['Contact']",
+                                        "kict_contactphoneno": "@triggerBody()?['WorkTask']?['ContactPhoneNo']",
+                                        "kict_contractid": "@triggerBody()?['WorkTask']?['ContractId']",
+                                        "kict_contractname": "@triggerBody()?['WorkTask']?['ContractName']",
+                                        "kict_customername": "@triggerBody()?['WorkTask']?['CustomerName']",
+                                        "kict_customerno": "@triggerBody()?['WorkTask']?['CustomerNo']",
+                                        "kict_email": "@triggerBody()?['WorkTask']?['EMail']",
+                                        "kict_errorcauselong": "@triggerBody()?['WorkTask']?['ErrorCauseLong']",
+                                        "kict_longdescription": "@triggerBody()?['WorkTask']?['LongDescription']",
+                                        "kict_objstate": "@triggerBody()?['WorkTask']?['Objstate']",
+                                        "kict_performedwork": "@triggerBody()?['WorkTask']?['PerformedWork']",
+                                        "kict_plannedfinish": "@triggerBody()?['WorkTask']?['PlannedFinish']",
+                                        "kict_plannedstart": "@triggerBody()?['WorkTask']?['PlannedStart']",
+                                        "kict_pmgroupid": "@triggerBody()?['WorkTask']?['PmGroupId']",
+                                        "kict_prioritydescription": "@triggerBody()?['WorkTask']?['PriorityDescription']",
+                                        "kict_priorityid": "@triggerBody()?['WorkTask']?['PriorityId']",
+                                        "kict_referenceno": "@triggerBody()?['WorkTask']?['ReferenceNo']",
+                                        "kict_site": "@triggerBody()?['WorkTask']?['Site']",
+                                        "kict_worktypedescription": "@triggerBody()?['WorkTask']?['WorkTypeDescription']",
+                                        "kict_worktypeid": "@triggerBody()?['WorkTask']?['WorkTypeId']",
+                                        "kict_zipcode": "@triggerBody()?['WorkTask']?['ZipCode']"
+                                    },
+                                    "authentication": {
+                                        "type": "ManagedServiceIdentity",
+                                        "audience": "@{parameters('DataverseOrganization')}"
+                                    },
+                                    "retryPolicy": {
+                                        "type": "fixed",
+                                        "count": 3,
+                                        "interval": "PT10S"
+                                    }
+                                }
+                            },
+                            "Unrelated_WorkTaskAssignments": {
+                                "type": "Scope",
+                                "actions": {
+                                    "List_WorkTaskAssignments": {
+                                        "type": "Http",
+                                        "inputs": {
+                                            "method": "GET",
+                                            "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_worktaskassignments?$select=kict_worktaskassignmentid,_kict_worktask_value,kict_taskseq,kict_executioninstanceseq,kict_taskseq_executioninstanceseq&$filter=kict_taskseq eq ', triggerBody()?['WorkTask']?['TaskSeq'], ' and _kict_worktask_value eq null')}",
+                                            "headers": {
+                                                "Accept": "application/json;odata.metadata=full",
+                                                "Prefer": "odata.include-annotations=*"
+                                            },
+                                            "authentication": {
+                                                "type": "ManagedServiceIdentity",
+                                                "audience": "@{parameters('DataverseOrganization')}"
+                                            },
+                                            "retryPolicy": {
+                                                "type": "fixed",
+                                                "count": 3,
+                                                "interval": "PT10S"
+                                            }
+                                        }
+                                    },
+                                    "For_each_WorkTaskAssignment": {
+                                        "type": "foreach",
+                                        "foreach": "@body('List_WorkTaskAssignments')?['value']",
+                                        "actions": {
+                                            "Update_a_WorkTaskAssignment": {
+                                                "type": "Http",
+                                                "inputs": {
+                                                    "method": "PATCH",
+                                                    "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_worktaskassignments(', item()?['kict_worktaskassignmentid'], ')')}",
+                                                    "headers": {
+                                                        "Accept": "application/json;odata.metadata=full",
+                                                        "Prefer": "return=representation,odata.include-annotations=*"
+                                                    },
+                                                    "body": {
+                                                        "kict_executioninstanceseq": "@item()?['kict_executioninstanceseq']",
+                                                        "kict_taskseq": "@item()?['kict_taskseq']",
+                                                        "kict_taskseq_executioninstanceseq": "@item()?['kict_taskseq_executioninstanceseq']",
+                                                        "kict_WorkTask@odata.bind": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_worktasks(', body('Add_a_new_row')?['kict_worktaskid'], ')')}"
+                                                    },
+                                                    "authentication": {
+                                                        "type": "ManagedServiceIdentity",
+                                                        "audience": "@{parameters('DataverseOrganization')}"
+                                                    },
+                                                    "retryPolicy": {
+                                                        "type": "fixed",
+                                                        "count": 3,
+                                                        "interval": "PT10S"
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "runAfter": {
+                                            "List_WorkTaskAssignments": [
+                                                "SUCCEEDED"
+                                            ]
+                                        }
+                                    }
+                                },
+                                "runAfter": {
+                                    "Add_a_new_row": [
+                                        "SUCCEEDED"
+                                    ]
+                                }
+                            },
+                            "Unrelated_WorkTaskDocuments": {
+                                "type": "Scope",
+                                "actions": {
+                                    "List_WorkTaskDocuments": {
+                                        "type": "Http",
+                                        "inputs": {
+                                            "method": "GET",
+                                            "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_worktaskdocuments?$select=kict_worktaskdocumentid,_kict_worktask_value,kict_taskseq,kict_docno,kict_taskseq_docno&$filter=kict_taskseq eq ', triggerBody()?['WorkTask']?['TaskSeq'], ' and _kict_worktask_value eq null')}",
+                                            "headers": {
+                                                "Accept": "application/json;odata.metadata=full",
+                                                "Prefer": "odata.include-annotations=*"
+                                            },
+                                            "authentication": {
+                                                "type": "ManagedServiceIdentity",
+                                                "audience": "@{parameters('DataverseOrganization')}"
+                                            },
+                                            "retryPolicy": {
+                                                "type": "fixed",
+                                                "count": 3,
+                                                "interval": "PT10S"
+                                            }
+                                        }
+                                    },
+                                    "For_each_WorkTaskDocument": {
+                                        "type": "foreach",
+                                        "foreach": "@body('List_WorkTaskDocuments')?['value']",
+                                        "actions": {
+                                            "Update_a_WorkTaskDocument": {
+                                                "type": "Http",
+                                                "inputs": {
+                                                    "method": "PATCH",
+                                                    "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_worktaskdocuments(', item()?['kict_worktaskdocumentid'], ')')}",
+                                                    "headers": {
+                                                        "Accept": "application/json;odata.metadata=full",
+                                                        "Prefer": "return=representation,odata.include-annotations=*"
+                                                    },
+                                                    "body": {
+                                                        "kict_docno": "@item()?['kict_docno']",
+                                                        "kict_taskseq": "@item()?['kict_taskseq']",
+                                                        "kict_taskseq_docno": "@item()?['kict_taskseq_docno']",
+                                                        "kict_WorkTask@odata.bind": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_worktasks(', body('Add_a_new_row')?['kict_worktaskid'], ')')}"
+                                                    },
+                                                    "authentication": {
+                                                        "type": "ManagedServiceIdentity",
+                                                        "audience": "@{parameters('DataverseOrganization')}"
+                                                    },
+                                                    "retryPolicy": {
+                                                        "type": "fixed",
+                                                        "count": 3,
+                                                        "interval": "PT10S"
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "runAfter": {
+                                            "List_WorkTaskDocuments": [
+                                                "SUCCEEDED"
+                                            ]
+                                        }
+                                    }
+                                },
+                                "runAfter": {
+                                    "Unrelated_WorkTaskAssignments": [
+                                        "SUCCEEDED"
+                                    ]
+                                }
+                            }
+                        },
+                        "else": {
+                            "actions": {
+                                "Update_a_row": {
+                                    "type": "Http",
+                                    "inputs": {
+                                        "method": "PATCH",
+                                        "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_worktasks(', body('Get_GUID_by_TaskSeq')?['value'][0]?['kict_worktaskid'], ')')}",
+                                        "headers": {
+                                            "Accept": "application/json;odata.metadata=full",
+                                            "Prefer": "return=representation,odata.include-annotations=*"
+                                        },
+                                        "body": {
+                                            "kict_company": "@triggerBody()?['WorkTask']?['Company']",
+                                            "kict_description": "@triggerBody()?['WorkTask']?['Description']",
+                                            "kict_organizationid": "@triggerBody()?['WorkTask']?['OrganizatioId']",
+                                            "kict_reporteddate": "@triggerBody()?['WorkTask']?['ReportedDate']",
+                                            "kict_taskseq": "@triggerBody()?['WorkTask']?['TaskSeq']",
+                                            "kict_wono": "@triggerBody()?['WorkTask']?['WoNo']",
+                                            "kict_actualobjectdescription": "@triggerBody()?['WorkTask']?['ActualObjectDescription']",
+                                            "kict_actualobjectid": "@triggerBody()?['WorkTask']?['ActualObjectId']",
+                                            "kict_address1": "@triggerBody()?['WorkTask']?['Address1']",
+                                            "kict_caffkod": "@triggerBody()?['WorkTask']?['CAffkod']",
+                                            "kict_caffkoddescription": "@triggerBody()?['WorkTask']?['CAffkodDescription']",
+                                            "kict_city": "@triggerBody()?['WorkTask']?['City']",
+                                            "kict_contact": "@triggerBody()?['WorkTask']?['Contact']",
+                                            "kict_contactphoneno": "@triggerBody()?['WorkTask']?['ContactPhoneNo']",
+                                            "kict_contractid": "@triggerBody()?['WorkTask']?['ContractId']",
+                                            "kict_contractname": "@triggerBody()?['WorkTask']?['ContractName']",
+                                            "kict_customername": "@triggerBody()?['WorkTask']?['CustomerName']",
+                                            "kict_customerno": "@triggerBody()?['WorkTask']?['CustomerNo']",
+                                            "kict_email": "@triggerBody()?['WorkTask']?['EMail']",
+                                            "kict_errorcauselong": "@triggerBody()?['WorkTask']?['ErrorCauseLong']",
+                                            "kict_longdescription": "@triggerBody()?['WorkTask']?['LongDescription']",
+                                            "kict_objstate": "@triggerBody()?['WorkTask']?['Objstate']",
+                                            "kict_performedwork": "@triggerBody()?['WorkTask']?['PerformedWork']",
+                                            "kict_plannedfinish": "@triggerBody()?['WorkTask']?['PlannedFinish']",
+                                            "kict_plannedstart": "@triggerBody()?['WorkTask']?['PlannedStart']",
+                                            "kict_pmgroupid": "@triggerBody()?['WorkTask']?['PmGroupId']",
+                                            "kict_prioritydescription": "@triggerBody()?['WorkTask']?['PriorityDescription']",
+                                            "kict_priorityid": "@triggerBody()?['WorkTask']?['PriorityId']",
+                                            "kict_referenceno": "@triggerBody()?['WorkTask']?['ReferenceNo']",
+                                            "kict_site": "@triggerBody()?['WorkTask']?['Site']",
+                                            "kict_worktypedescription": "@triggerBody()?['WorkTask']?['WorkTypeDescription']",
+                                            "kict_worktypeid": "@triggerBody()?['WorkTask']?['WorkTypeId']",
+                                            "kict_zipcode": "@triggerBody()?['WorkTask']?['ZipCode']"
+                                        },
+                                        "authentication": {
+                                            "type": "ManagedServiceIdentity",
+                                            "audience": "@{parameters('DataverseOrganization')}"
+                                        },
+                                        "retryPolicy": {
+                                            "type": "fixed",
+                                            "count": 3,
+                                            "interval": "PT10S"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "runAfter": {
+                            "Get_GUID_by_TaskSeq": [
+                                "SUCCEEDED"
+                            ]
+                        }
+                    },
+                    "Get_GUID_by_TaskSeq": {
+                        "type": "Http",
+                        "inputs": {
+                            "method": "GET",
+                            "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_worktasks?$select=kict_worktaskid&$filter=kict_taskseq eq ''', triggerBody()?['WorkTask']?['TaskSeq'], '''')}",
+                            "headers": {
+                                "Accept": "application/json;odata.metadata=full",
+                                "Prefer": "odata.include-annotations=*"
+                            },
+                            "authentication": {
+                                "type": "ManagedServiceIdentity",
+                                "audience": "@{parameters('DataverseOrganization')}"
+                            },
+                            "retryPolicy": {
+                                "type": "fixed",
+                                "count": 3,
+                                "interval": "PT10S"
+                            }
+                        }
+                    },
+                    "Succeeded": {
+                        "type": "Terminate",
+                        "inputs": {
+                            "runStatus": "Succeeded"
+                        },
+                        "runAfter": {
+                            "Work_Task_not_exists": [
+                                "Succeeded"
+                            ]
+                        }
+                    }
+                },
+                "runAfter": {}
+            },
+            "Terminate": {
+                "type": "Terminate",
+                "inputs": {
+                    "runStatus": "Failed",
+                    "runError": {
+                        "code": "{\n  \"error\": \"Internal Server Error\",\n  \"taskSeq\": \"@{triggerBody()?['WorkTask']?['TaskSeq']}\",\n  \"runId\": \"@{workflow().run.name}\"\n}"
+                    }
+                },
+                "runAfter": {
+                    "WorkTask_table": [
+                        "TIMEDOUT",
+                        "SKIPPED",
+                        "FAILED"
+                    ]
+                }
+            }
+        },
+        "contentVersion": "1.0.0.0",
+        "outputs": {},
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Http",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "WorkTask": {
+                  "type": "object",
+                  "properties": {
+                    "TaskSeq": {
+                      "type": "string"
+                    },
+                    "Description": {
+                      "type": "string"
+                    },
+                    "LongDescription": {
+                      "type": "string"
+                    },
+                    "WoNo": {
+                      "type": "string"
+                    },
+                    "Company": {
+                      "type": "string"
+                    },
+                    "OrganizatioId": {
+                      "type": "string"
+                    },
+                    "PriorityId": {
+                      "type": "string"
+                    },
+                    "PriorityDescription": {
+                      "type": "string"
+                    },
+                    "WorkTypeId": {
+                      "type": "string"
+                    },
+                    "WorkTypeDescription": {
+                      "type": "string"
+                    },
+                    "ReportedDate": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "PlannedStart": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "PlannedFinish": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "ErrorCauseLong": {
+                      "type": "string"
+                    },
+                    "ActualObjectId": {
+                      "type": "string"
+                    },
+                    "ActualObjectDescription": {
+                      "type": "string"
+                    },
+                    "PerformedWork": {
+                      "type": "string"
+                    },
+                    "Address1": {
+                      "type": "string"
+                    },
+                    "ZipCode": {
+                      "type": "string"
+                    },
+                    "City": {
+                      "type": "string"
+                    },
+                    "CustomerNo": {
+                      "type": "string"
+                    },
+                    "CustomerName": {
+                      "type": "string"
+                    },
+                    "ContractId": {
+                      "type": "string"
+                    },
+                    "ContractName": {
+                      "type": "string"
+                    },
+                    "Contact": {
+                      "type": "string"
+                    },
+                    "ContactPhoneNo": {
+                      "type": "string"
+                    },
+                    "EMail": {
+                      "type": "string"
+                    },
+                    "ReferenceNo": {
+                      "type": "string"
+                    },
+                    "CAffkod": {
+                      "type": "string"
+                    },
+                    "CAffkodDescription": {
+                      "type": "string"
+                    },
+                    "PmGroupId": {
+                      "type": "string"
+                    },
+                    "Site": {
+                      "type": "string"
+                    },
+                    "Objstate": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "Company",
+                    "Description",
+                    "OrganizatioId",
+                    "ReportedDate",
+                    "TaskSeq",
+                    "WoNo",
+                    "Site"
+                  ]
+                }
+              }
+            }
+          },
+          "runtimeConfiguration": {
+            "concurrency": {
+              "runs": 10
+            }
+          }
+        }
+      }
+    },
+    "kind": "Stateful"
+}

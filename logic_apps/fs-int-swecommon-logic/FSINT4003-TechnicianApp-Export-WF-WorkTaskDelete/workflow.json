@@ -1,0 +1,227 @@
+{
+    "definition": {
+        "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+        "actions": {
+            "WorkTask_table": {
+                "type": "Scope",
+                "actions": {
+                    "Get_GUID_by_key": {
+                        "type": "Http",
+                      "inputs": {
+                        "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_worktasks?$select=kict_worktaskid&$filter=kict_taskseq eq ', '''',triggerBody()?['WorkTask']?['TaskSeq'], '''')}",
+                        "method": "GET",
+                        "headers": {
+                          "Accept": "application/json;odata.metadata=full",
+                          "Prefer": "odata.include-annotations=*"
+                        },
+                        "authentication": {
+                          "type": "ManagedServiceIdentity",
+                          "audience": "@{parameters('DataverseOrganization')}"
+                        }
+                      }
+                    },
+                    "Work_Task_exists": {
+                        "type": "If",
+                        "expression": {
+                            "and": [
+                                {
+                                    "greater": [
+                                        "@length(body('Get_GUID_by_Key')?['value'])",
+                                        0
+                                    ]
+                                }
+                            ]
+                        },
+                        "actions": {
+                            "Delete_a_row": {
+                                "type": "Http",
+                                "inputs": {
+                                    "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_worktasks(', encodeURIComponent(body('Get_GUID_by_key')?['value']?[0]?['kict_worktaskid']), ')')}",
+                                    "method": "DELETE",
+                                    "headers": {
+                                        "Accept": "application/json"
+                                    },
+                                    "authentication": {
+                                        "type": "ManagedServiceIdentity",
+                                        "audience": "@{parameters('DataverseOrganization')}"
+                                    }
+                                }
+                            }
+                        },
+                        "else": {
+                            "actions": {
+                                "Cancelled_400": {
+                                    "type": "Terminate",
+                                    "inputs": {
+                                        "runStatus": "Cancelled"
+                                    }
+                                }
+                            }
+                        },
+                        "runAfter": {
+                            "Get_GUID_by_key": [
+                                "SUCCEEDED"
+                            ]
+                        }
+                    },
+                    "Succeeded_200": {
+                        "type": "Terminate",
+                        "inputs": {
+                            "runStatus": "Succeeded"
+                        },
+                        "runAfter": {
+                            "Work_Task_exists": [
+                                "SUCCEEDED"
+                            ]
+                        }
+                    }
+                },
+                "runAfter": {}
+            },
+            "Terminate_500": {
+                "type": "Terminate",
+                "inputs": {
+                    "runStatus": "Failed",
+                    "runError": {
+                        "code": "{\n  \"error\": \"Internal Server Error\",\n  \"taskSeq\": \"\",\n  \"runId\": \"@{workflow().run.name}\"\n}"
+                    }
+                },
+                "runAfter": {
+                    "WorkTask_table": [
+                        "TIMEDOUT",
+                        "SKIPPED",
+                        "FAILED"
+                    ]
+                }
+            }
+        },
+        "contentVersion": "1.0.0.0",
+        "outputs": {},
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Http",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "WorkTask": {
+                  "type": "object",
+                  "properties": {
+                    "TaskSeq": {
+                      "type": "string"
+                    },
+                    "Description": {
+                      "type": "string"
+                    },
+                    "LongDescription": {
+                      "type": "string"
+                    },
+                    "WoNo": {
+                      "type": "string"
+                    },
+                    "Company": {
+                      "type": "string"
+                    },
+                    "OrganizatioId": {
+                      "type": "string"
+                    },
+                    "PriorityId": {
+                      "type": "string"
+                    },
+                    "PriorityDescription": {
+                      "type": "string"
+                    },
+                    "WorkTypeId": {
+                      "type": "string"
+                    },
+                    "WorkTypeDescription": {
+                      "type": "string"
+                    },
+                    "ReportedDate": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "PlannedStart": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "PlannedFinish": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "ErrorCauseLong": {
+                      "type": "string"
+                    },
+                    "ActualObjectId": {
+                      "type": "string"
+                    },
+                    "ActualObjectDescription": {
+                      "type": "string"
+                    },
+                    "PerformedWork": {
+                      "type": "string"
+                    },
+                    "Address1": {
+                      "type": "string"
+                    },
+                    "ZipCode": {
+                      "type": "string"
+                    },
+                    "City": {
+                      "type": "string"
+                    },
+                    "CustomerNo": {
+                      "type": "string"
+                    },
+                    "CustomerName": {
+                      "type": "string"
+                    },
+                    "ContractId": {
+                      "type": "string"
+                    },
+                    "ContractName": {
+                      "type": "string"
+                    },
+                    "Contact": {
+                      "type": "string"
+                    },
+                    "ContactPhoneNo": {
+                      "type": "string"
+                    },
+                    "EMail": {
+                      "type": "string"
+                    },
+                    "ReferenceNo": {
+                      "type": "string"
+                    },
+                    "CAffkod": {
+                      "type": "string"
+                    },
+                    "CAffkodDescription": {
+                      "type": "string"
+                    },
+                    "PmGroupId": {
+                      "type": "string"
+                    },
+                    "Objstate": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "Company",
+                    "Description",
+                    "OrganizatioId",
+                    "ReportedDate",
+                    "TaskSeq",
+                    "WoNo"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "kind": "Stateful"
+}

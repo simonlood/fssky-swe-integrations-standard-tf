@@ -1,0 +1,82 @@
+{
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "contentVersion": "1.0.0.0",
+    "triggers": {
+      "manual": {
+        "type": "Request",
+        "kind": "Http",
+        "inputs": {
+          "method": "GET",
+          "relativePath": "/{ContractId}"
+        }
+      }
+    },
+    "actions": {
+      "Initialize_variables": {
+        "runAfter": {},
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "IfsBaseUrl",
+              "type": "string",
+              "value": "@parameters('IFSBaseUri')"
+            }
+          ]
+        }
+      },
+      "ScServiceContractCustomer": {
+        "actions": {
+          "Get_ScServiceContractCustomer": {
+            "type": "Http",
+            "inputs": {
+              "uri": "@{variables('IfsBaseUrl')}ServiceContractHandling.svc/ScContractCustomerSet?$filter=ContractId eq '@{triggerOutputs()?['relativePathParameters']?['ContractId']}'&$select=CustomerId,CustomerName",
+              "method": "GET",
+              "headers": {
+                "Authorization": "@parameters('IFSBasicAuthKey')"
+              }
+            },
+            "runtimeConfiguration": {
+              "contentTransfer": {
+                "transferMode": "Chunked"
+              }
+            }
+          }
+        },
+        "runAfter": {
+          "Initialize_variables": [
+            "Succeeded"
+          ]
+        },
+        "type": "Scope"
+      },
+      "Response": {
+        "runAfter": {
+          "ScServiceContractCustomer": [
+            "Succeeded"
+          ]
+        },
+        "type": "Response",
+        "kind": "Http",
+        "inputs": {
+          "statusCode": "@outputs('Get_ScServiceContractCustomer')?['statusCode']",
+          "body": "@body('Get_ScServiceContractCustomer')"
+        }
+      }
+    },
+    "outputs": {},
+    "parameters": {
+      "$connections": {
+        "type": "Object",
+        "defaultValue": {}
+      }
+    }
+  },
+  "parameters": {
+    "$connections": {
+      "type": "Object",
+      "value": {}
+    }
+  }
+}

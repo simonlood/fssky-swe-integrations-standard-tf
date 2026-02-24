@@ -1,0 +1,26 @@
+﻿namespace IFS.Service.WebApi.DataTransferObjects.Out;
+
+public record TimeRowDto(
+    string? OdataEtag,
+    int? TaskSeq,
+    string? Company,
+    DateTime? TransactionDate,
+    double? Quantity,
+    int? ResourceSeq,
+    string? Objstate,
+    string? OrganizationId,
+    string? TaskMaintOrg,
+    string? OrganizationSite,
+    string? Site,
+    string? TaskMaintOrgSite,
+    string? TimeTypeId,
+    string? ResourceId,
+    string? EmployeeId,
+    string? ResourceGroup,
+    int? ResourceGroupSeq,
+    string? ReportComment,
+    int? TransactionId,
+    string? DemandType,
+    string? TransactionType,
+    string? CIntegrationId,
+    string? authorizedBy);

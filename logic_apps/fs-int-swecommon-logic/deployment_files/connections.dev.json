@@ -1,0 +1,49 @@
+{
+    "agentConnections": {},
+    "functionConnections": {},
+  "managedApiConnections": {
+    "fs-apiconnection-file-ifsinvoice": {
+      "api": {
+        "id": "/subscriptions/5fcf547d-9666-4762-a1c7-4c963837039e/providers/Microsoft.Web/locations/swedencentral/managedApis/filesystem"
+      },
+      "authentication": {
+        "type": "ManagedServiceIdentity"
+      },
+      "connection": {
+        "id": "/subscriptions/5fcf547d-9666-4762-a1c7-4c963837039e/resourceGroups/fs-int-swecommon-rg-dev/providers/Microsoft.Web/connections/fs-apiconnection-file-ifsinvoice"
+      },
+      "connectionRuntimeUrl": "https://c5d3fb080c0e4e8b.00.common.logic-swedencentral.azure-apihub.net/apim/filesystem/6dc60297e918477baa8f8a1fe024575d"
+    }
+  },
+  "serviceProviderConnections": {
+    "conn-swecommon-internal-blob": {
+      "displayName": "conn-swecommon-internal-blob",
+      "parameterSetName": "ManagedServiceIdentity",
+      "parameterValues": {
+        "authProvider": {
+          "Type": "ManagedServiceIdentity"
+        },
+        "blobStorageEndpoint": "https://stswecommondev.blob.core.windows.net/"
+      },
+      "serviceProvider": {
+        "id": "/serviceProviders/AzureBlob"
+      }
+    },
+    "conn-swecommon-internal-symbriosftp": {
+      "displayName": "conn-swecommon-internal-symbriosftp",
+      "parameterValues": {
+        "password": "@appsetting('SymbrioSftpPasswordSecret')",
+        "portNumber": "22",
+        "rootDirectory": "/",
+        "sshHostAddress": "@appsetting('SymbrioSftpUrlSecret')",
+        "sshHostKeyFingerprint": "",
+        "sshPrivateKey": "",
+        "sshPrivateKeyPassphrase": "",
+        "username": "@appsetting('SymbrioSftpUsernameSecret')"
+      },
+      "serviceProvider": {
+        "id": "/serviceProviders/Sftp"
+      }
+    }
+  }
+}

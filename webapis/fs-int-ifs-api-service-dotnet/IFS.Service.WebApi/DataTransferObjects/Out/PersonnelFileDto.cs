@@ -1,0 +1,67 @@
+﻿namespace IFS.Service.WebApi.DataTransferObjects.Out;
+
+public record PersonnelFileDto
+{
+    public string? Odataetag { get; init; }
+    public string? luname { get; init; } 
+    public string? keyref { get; init; } 
+    public string? Objgrants { get; init; }
+    public string? CompanyId { get; init; }
+    public string? EmpNo { get; init; } 
+    public string? PersonId { get; init; } 
+    public string? Operator { get; init; } 
+    public string? Fname { get; init; } 
+    public string? Lname { get; init; } 
+    public string? Sign { get; init; } 
+    public string? EmpCard { get; init; } 
+    public string? EmpRemark { get; init; }
+    public string? EmpPublicRemark { get; init; } 
+    public string? AreaCode { get; init; }
+    public string? EmpNoDummy { get; init; } 
+    public int? PictureId { get; init; }
+    public string? EmpCatName { get; init; } 
+    public string? CompanyOffice { get; init; } 
+    public string? WorkLocationCategory { get; init; } 
+    public bool? MasterEmployment { get; init; }
+    public string? EmployeeName { get; init; } 
+    public string? InternalDisplayName { get; init; } 
+    public string? ExternalDisplayName { get; init; } 
+    public DateTime? DateOfBirth { get; init; }
+    public string? PlaceOfBirth { get; init; } 
+    public string? Citizenship { get; init; } 
+    public string? InsuranceId { get; init; } 
+    public string? Gender { get; init; } 
+    public string? MaritalStatus { get; init; } 
+    public string? BloodType { get; init; } 
+    public bool? HaveChild { get; init; }
+    public string? EmployeeStatus { get; init; }
+    public string? TimeClockUser { get; init; } 
+    public string? OrgCode { get; init; }
+    public string? PosCode { get; init; }
+    public bool? CreatedByMcpr { get; init; }
+    public string? Url { get; init; }
+    public int? GenderId { get; init; }
+    public string? IsEmployeed { get; init; } 
+    public DateTime? AccountDate { get; init; }
+    public string? WorkLocation { get; init; }
+    public int? TerminationProcessId { get; init; }
+    public string? JobId { get; init; } 
+    public string? Supervisor { get; init; } 
+    public string? EmploymentType { get; init; }
+    public DateTime? EmploymentDate { get; init; }
+    public DateTime? PeriodStartDate { get; init; }
+    public DateTime? PeriodEndDate { get; init; }
+    public string? ActiveStatus { get; init; }
+    public bool? ValidDataProcessingPurpose { get; init; }
+    public string? DataSubjectEnable { get; init; }
+    public string? EnableMcpr { get; init; }
+    public bool? CurrentlyEmployed { get; init; }
+    public string? City { get; init; }
+    public string? Country { get; init; } 
+    public string? County { get; init; } 
+    public string? State { get; init; }
+    public string? ZipCode { get; init; } 
+    public string? CountryDb { get; init; }
+    public bool? ProtectedAccEmp { get; init; }
+    public bool? DirectSub { get; init; }
+}

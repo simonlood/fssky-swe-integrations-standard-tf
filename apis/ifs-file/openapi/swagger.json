@@ -1,0 +1,271 @@
+{
+    "openapi": "3.0.1",
+    "info": {
+        "title": "IFS File Api",
+        "description": "Internal version 0.0.1",
+        "version": "v1"
+    },
+    "paths": {
+        "/Document": {
+            "post": {
+                "tags": ["Document"],
+                "summary": "Create a new document",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateDocumentRequest"
+                            }
+                        },
+                        "text/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateDocumentRequest"
+                            }
+                        },
+                        "application/*+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateDocumentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Success"
+                    },
+                    "500": {
+                        "description": "Server Error"
+                    }
+                }
+            }
+        },
+        "/Document/connect": {
+            "post": {
+                "tags": ["Document"],
+                "summary": "Connect a document",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ConnectDocumentRequest"
+                            }
+                        },
+                        "text/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ConnectDocumentRequest"
+                            }
+                        },
+                        "application/*+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ConnectDocumentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Success"
+                    },
+                    "500": {
+                        "description": "Server Error"
+                    }
+                }
+            }
+        },
+        "/Document/geturl": {
+            "post": {
+                "tags": ["Document"],
+                "summary": "Generate url to upload document",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GetDocumentRequest"
+                            }
+                        },
+                        "text/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GetDocumentRequest"
+                            }
+                        },
+                        "application/*+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GetDocumentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Success"
+                    },
+                    "500": {
+                        "description": "Server Error"
+                    }
+                }
+            }
+        },
+        "/Document/upload": {
+            "post": {
+                "tags": ["Document"],
+                "summary": "Upload document",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UploadDocumentRequest"
+                            }
+                        },
+                        "text/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UploadDocumentRequest"
+                            }
+                        },
+                        "application/*+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UploadDocumentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Success"
+                    },
+                    "500": {
+                        "description": "Server Error"
+                    }
+                }
+            }
+        },
+        "/Document/getfilebinary": {
+            "post": {
+                "tags": ["Document"],
+                "summary": "Get file binary",
+                "parameters": [
+                    {
+                        "name": "url",
+                        "in": "query",
+                        "style": "form",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "fileName",
+                        "in": "query",
+                        "style": "form",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success"
+                    },
+                    "500": {
+                        "description": "Server Error"
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "ConnectDocumentRequest": {
+                "type": "object",
+                "properties": {
+                    "docClass": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "docNo": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "docSheet": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "docRev": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "taskSeq": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "additionalProperties": false
+            },
+            "CreateDocumentRequest": {
+                "type": "object",
+                "properties": {
+                    "docClass": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "title": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "additionalProperties": false
+            },
+            "GetDocumentRequest": {
+                "type": "object",
+                "properties": {
+                    "docClass": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "docNo": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "docSheet": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "docRev": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "additionalProperties": false
+            },
+            "UploadDocumentRequest": {
+                "type": "object",
+                "properties": {
+                    "file64": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "url": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "fileName": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "additionalProperties": false
+            }
+        },
+        "securitySchemes": {
+            "x-api-key": {
+                "type": "apiKey",
+                "description": "AWS ApiKey Scheme (x-api-key: \"{token}\")",
+                "name": "x-api-key",
+                "in": "header"
+            }
+        }
+    },
+    "security": [
+        {
+            "x-api-key": []
+        }
+    ]
+}

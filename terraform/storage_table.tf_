@@ -1,0 +1,4 @@
+resource "azurerm_storage_table" "integration_config" {
+  name                 = "IntegrationConfig"
+  storage_account_name = azurerm_storage_account.storage_account_internal.name
+}

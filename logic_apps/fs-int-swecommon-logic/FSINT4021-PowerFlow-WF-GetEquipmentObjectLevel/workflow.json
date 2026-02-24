@@ -1,0 +1,83 @@
+{
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "contentVersion": "1.0.0.0",
+    "triggers": {
+      "manual": {
+        "type": "Request",
+        "kind": "Http"
+      }
+    },
+    "actions": {
+      "Initialize_variables": {
+        "runAfter": {},
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "IfsBaseUrl",
+              "type": "string",
+              "value": "@parameters('IFSBaseUri')"
+            },
+            {
+              "name": "Objstate",
+              "type": "string",
+              "value": "IfsApp.FunctionalObjectHandling.EquipmentObjectLevelState'Active'"
+            }
+          ]
+        }
+      },
+      "EquipmentObjectLevel": {
+        "actions": {
+          "Get_EquipmentObjectLevel": {
+            "type": "Http",
+            "inputs": {
+              "uri": "@{variables('IfsBaseUrl')}FunctionalObjectHandling.svc/Reference_EquipmentObjectLevel?$filter=Objstate eq @{variables('Objstate')}&$select=ObjLevel&$orderby=LevelSeq",
+              "method": "GET",
+              "headers": {
+                "Authorization": "@parameters('IFSBasicAuthKey')"
+              }
+            },
+            "runtimeConfiguration": {
+              "contentTransfer": {
+                "transferMode": "Chunked"
+              }
+            }
+          }
+        },
+        "runAfter": {
+          "Initialize_variables": [
+            "Succeeded"
+          ]
+        },
+        "type": "Scope"
+      },
+      "Response": {
+        "runAfter": {
+          "EquipmentObjectLevel": [
+            "Succeeded"
+          ]
+        },
+        "type": "Response",
+        "kind": "Http",
+        "inputs": {
+          "statusCode": "@outputs('Get_EquipmentObjectLevel')?['statusCode']",
+          "body": "@body('Get_EquipmentObjectLevel')"
+        }
+      }
+    },
+    "outputs": {},
+    "parameters": {
+      "$connections": {
+        "type": "Object",
+        "defaultValue": {}
+      }
+    }
+  },
+  "parameters": {
+    "$connections": {
+      "type": "Object",
+      "value": {}
+    }
+  }
+}

@@ -1,0 +1,33 @@
+parameters:
+- name: environment 
+  type: string
+  default: dev
+
+variables:
+
+## environment_identifier is mapped to TF_VAR_ENVIRONMENT_TYPE in terraform pipeline
+  environment_identifier: fs
+
+## environment_type is mapped to TF_VAR_ENVIRONMENT_TYPE in terraform pipeline
+  environment_type: ${{parameters.environment}}
+
+## Service connection that is used to deploy the environment 
+  service_connection: fs-int-swecommon-cicd-level-4-${{parameters.environment}} # can be parametrized like this sp_az_dp_devops_${{parameters.environment}}
+
+## Azure DevOps target environment which deployment -jobs use as target. Usually needs to be pre-created.
+  devops_environment: integration_platform_${{parameters.environment}}
+
+## Subscription that environment uses
+  ${{ if eq(parameters.environment, 'dev') }}:
+    subscription_id: 5fcf547d-9666-4762-a1c7-4c963837039e  ## fs-integration-dev
+  ${{ if eq(parameters.environment, 'test') }}:
+    subscription_id: 63aaaedc-678c-4fcf-b8c6-a9e7e38a6d42 ## fs-integration-test
+  ${{ if eq(parameters.environment, 'prod') }}:
+    subscription_id: 6a873589-91c7-483e-93dd-bb85bc85e608  ## fs-integration-prod
+
+## Terraform backend configuration. Container needs to be created and access granted before running
+  backend_subscription_id: 6a873589-91c7-483e-93dd-bb85bc85e608 ## fs-integration-prod
+  backend_resource_group_name: fs-int-state-rg
+  backend_storage_account_name: fsinttfstate
+  backend_container_name: fsintswecommontfstate${{parameters.environment}} ## 
+  backend_state_file_name: fs_int_swecommon_${{parameters.environment}}.tfstate ## 

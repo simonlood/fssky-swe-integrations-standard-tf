@@ -1,0 +1,968 @@
+{
+  "openapi": "3.0.4",
+  "info": {
+    "title": "IFS Tech App API",
+    "description": "Based on IFS 10",
+    "version": "v1"
+  },
+  "paths": {
+    "/AffCodeParameter": {
+      "get": {
+        "tags": [
+          "AffCodeParameter"
+        ],
+        "summary": "Technician App",
+        "description": "GetAllAffkod",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CAffkodParameter"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/CauseCode": {
+      "get": {
+        "tags": [
+          "CauseCode"
+        ],
+        "summary": "Technician App",
+        "description": "GetCauseCode",
+        "parameters": [
+          {
+            "name": "Filter",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MaintenanceCauseCode"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/Health": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/Person/PersonInfo/{PersonId}": {
+      "get": {
+        "tags": [
+          "Person"
+        ],
+        "summary": "Technician App",
+        "description": "TechnicianApp-Export-LA-AppUser",
+        "parameters": [
+          {
+            "name": "PersonId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/PersonnelFile/EmpEmployedTimeRow": {
+      "get": {
+        "tags": [
+          "PersonnelFile"
+        ],
+        "summary": "Technician App",
+        "description": "TechnicianApp-Export-LA-AppUser",
+        "parameters": [
+          {
+            "name": "Filter",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EmpEmployedTimeRow"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/PersonnelFile/CompanyPerson/{CompanyId}/{EmpNo}": {
+      "get": {
+        "tags": [
+          "PersonnelFile"
+        ],
+        "summary": "Technician App",
+        "description": "TechnicianApp-Export-LA-AppUser",
+        "parameters": [
+          {
+            "name": "CompanyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "EmpNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyPerson"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/PersonnelFile/PrivateContactInfo": {
+      "get": {
+        "tags": [
+          "PersonnelFile"
+        ],
+        "summary": "Technician App",
+        "description": "TechnicianApp-Export-LA-AppUser",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PrivateContactInfo"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/ResourceDetails/ResourcePerson/{PersonId}": {
+      "get": {
+        "tags": [
+          "ResourceDetails"
+        ],
+        "summary": "Technician App",
+        "description": "TechnicianApp-Export-LA-AppUser, TechnicianApp-Export-LA-RefAppUserResourceGroup",
+        "parameters": [
+          {
+            "name": "PersonId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourcePerson"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/ResourceDetails/Resource/{ResourceSeq}/ResourceIdRef": {
+      "get": {
+        "tags": [
+          "ResourceDetails"
+        ],
+        "summary": "Technician App",
+        "description": "TechnicianApp-Export-LA-AppUser",
+        "parameters": [
+          {
+            "name": "ResourceSeq",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resource"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/ResourceGroup/ResourceGroup": {
+      "get": {
+        "tags": [
+          "ResourceGroup"
+        ],
+        "summary": "Technician App",
+        "description": "TechnicianApp-Export-LA-RefResourceGroup",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResourceGroup"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/ServiceContract/AffCode": {
+      "get": {
+        "tags": [
+          "ServiceContract"
+        ],
+        "summary": "Technician App",
+        "description": "AffCodeParameter",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CSCAffkod"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/WorkOrderTimeType/TimeTypes": {
+      "get": {
+        "tags": [
+          "WorkOrderTimeType"
+        ],
+        "summary": "Technician App",
+        "description": "TechnicianApp-Export-LA-RefWorkTaskTimeType",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimeType"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/WorkOrderTimeType/WoTimeTypeResource": {
+      "get": {
+        "tags": [
+          "WorkOrderTimeType"
+        ],
+        "summary": "Technician App",
+        "description": "TechnicianApp-Export-LA-RefWorkTaskTimeTypeResource",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WoTimeTypeResource"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/WorkTask/SalesLine": {
+      "post": {
+        "tags": [
+          "WorkTask"
+        ],
+        "summary": "Technician App",
+        "description": "PostMatRowV2",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/JtTaskSalesLineRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JtTaskSalesLine"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "WorkTask"
+        ],
+        "summary": "Technician App",
+        "description": "GetAllMatRows, GetMyMatRow",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JtTaskSalesLine"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/WorkTask/SalesLine/{SalesLineSeq}": {
+      "delete": {
+        "tags": [
+          "WorkTask"
+        ],
+        "summary": "Technician App",
+        "description": "DeleteMatRow",
+        "parameters": [
+          {
+            "name": "SalesLineSeq",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CAffkodParameter": {
+        "type": "object",
+        "properties": {
+          "CAffkod": {
+            "type": "string",
+            "nullable": true
+          },
+          "CDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "CVersion": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CSCAffkod": {
+        "type": "object",
+        "properties": {
+          "CAffkod": {
+            "type": "string",
+            "nullable": true
+          },
+          "CDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "CVersion": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CompanyPerson": {
+        "type": "object",
+        "properties": {
+          "CompanyId": {
+            "type": "string",
+            "nullable": true
+          },
+          "EmpNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "PersonId": {
+            "type": "string",
+            "nullable": true
+          },
+          "EmployeeName": {
+            "type": "string",
+            "nullable": true
+          },
+          "OrgCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "PosCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "Supervisor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "EmpEmployedTimeRow": {
+        "type": "object",
+        "properties": {
+          "CompanyId": {
+            "type": "string",
+            "nullable": true
+          },
+          "EmpNo": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "JtTaskSalesLine": {
+        "required": [
+          "CostType",
+          "Qty",
+          "SalesLineSeq",
+          "SalesPartNo",
+          "SalesPartSite",
+          "TaskSeq"
+        ],
+        "type": "object",
+        "properties": {
+          "SalesLineSeq": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "TaskSeq": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ManuallyAdded": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "CostType": {
+            "type": "string",
+            "nullable": true
+          },
+          "Qty": {
+            "type": "number",
+            "format": "double"
+          },
+          "SalesPrice": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "Cost": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "SalesPartSite": {
+            "type": "string",
+            "nullable": true
+          },
+          "SalesPartNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "LineDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "PriceSourceDb": {
+            "type": "string",
+            "nullable": true
+          },
+          "Cf_C_Sales_Integration_Id": {
+            "type": "string",
+            "nullable": true
+          },
+          "CreatedDate": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "Objstate": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "JtTaskSalesLineRequest": {
+        "required": [
+          "CostType",
+          "Qty",
+          "SalesPartNo",
+          "SalesPartSite",
+          "TaskSeq"
+        ],
+        "type": "object",
+        "properties": {
+          "TaskSeq": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ManuallyAdded": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "CostType": {
+            "type": "string",
+            "nullable": true
+          },
+          "Qty": {
+            "type": "number",
+            "format": "double"
+          },
+          "SalesPrice": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "Cost": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "SalesPartSite": {
+            "type": "string",
+            "nullable": true
+          },
+          "SalesPartNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "LineDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "PriceSourceDb": {
+            "type": "string",
+            "nullable": true
+          },
+          "Cf_C_Sales_Integration_Id": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "MaintenanceCauseCode": {
+        "type": "object",
+        "properties": {
+          "ErrCause": {
+            "type": "string",
+            "nullable": true
+          },
+          "Description": {
+            "type": "string",
+            "nullable": true
+          },
+          "BlockLovUse": {
+            "type": "boolean",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PersonInfo": {
+        "type": "object",
+        "properties": {
+          "UserId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PrivateContactInfo": {
+        "type": "object",
+        "properties": {
+          "CommData": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "Resource": {
+        "type": "object",
+        "properties": {
+          "ResourceId": {
+            "type": "string",
+            "nullable": true
+          },
+          "Site": {
+            "type": "string",
+            "nullable": true
+          },
+          "ResourceParentSeq": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "ResourceParentSeqsText": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResourceGroup": {
+        "type": "object",
+        "properties": {
+          "ResourceSeq": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "ResourceId": {
+            "type": "string",
+            "nullable": true
+          },
+          "Description": {
+            "type": "string",
+            "nullable": true
+          },
+          "ResourceCategory": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResourcePerson": {
+        "type": "object",
+        "properties": {
+          "ResourceSeq": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "TimeType": {
+        "type": "object",
+        "properties": {
+          "Contract": {
+            "type": "string",
+            "nullable": true
+          },
+          "TimeTypeId": {
+            "type": "string",
+            "nullable": true
+          },
+          "TimeTypeDesc": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "WoTimeTypeResource": {
+        "type": "object",
+        "properties": {
+          "Contract": {
+            "type": "string",
+            "nullable": true
+          },
+          "TimeTypeId": {
+            "type": "string",
+            "nullable": true
+          },
+          "ResourceSeq": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "ResourceGroup": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "securitySchemes": {
+      "x-api-key": {
+        "type": "apiKey",
+        "description": "ApiKey scheme (x-api-key: \"{token}\")",
+        "name": "x-api-key",
+        "in": "header"
+      }
+    }
+  },
+  "security": [
+    {
+      "x-api-key": []
+    }
+  ]
+}

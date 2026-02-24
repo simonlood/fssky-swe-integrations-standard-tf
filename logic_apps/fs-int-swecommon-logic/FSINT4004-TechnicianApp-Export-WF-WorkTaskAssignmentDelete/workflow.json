@@ -1,0 +1,170 @@
+{
+    "definition": {
+        "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+        "actions": {
+            "WorkTaskAssignment_table": {
+                "type": "Scope",
+                "actions": {
+                    "Get_GUID_by_key": {
+                        "type": "Http",
+                      "inputs": {
+                        "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_worktaskassignments?$select=kict_worktaskassignmentid&$filter=kict_taskseq_executioninstanceseq eq ', '''',triggerBody()?['WorkTaskAssignment']?['TaskSeq'], '-', triggerBody()?['WorkTaskAssignment']?['ExecutionInstanceSeq'], '''')}",
+                        "method": "GET",
+                        "headers": {
+                          "Accept": "application/json;odata.metadata=full",
+                          "Prefer": "odata.include-annotations=*"
+                        },
+                        "authentication": {
+                          "type": "ManagedServiceIdentity",
+                          "audience": "@{parameters('DataverseOrganization')}"
+                        }
+                      }
+                    },
+                    "Work_Task_exists": {
+                        "type": "If",
+                        "expression": {
+                            "and": [
+                                {
+                                    "greater": [
+                                        "@length(body('Get_GUID_by_Key')?['value'])",
+                                        0
+                                    ]
+                                }
+                            ]
+                        },
+                        "actions": {
+                            "Delete_a_row": {
+                                "type": "Http",
+                                "inputs": {
+                                    "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_worktaskassignments(', encodeURIComponent(body('Get_GUID_by_key')?['value']?[0]?['kict_worktaskassignmentid']), ')')}",
+                                    "method": "DELETE",
+                                    "headers": {
+                                        "Accept": "application/json"
+                                    },
+                                    "authentication": {
+                                        "type": "ManagedServiceIdentity",
+                                        "audience": "@{parameters('DataverseOrganization')}"
+                                    }
+                                }
+                            }
+                        },
+                        "else": {
+                            "actions": {
+                                "Cancelled_400": {
+                                    "type": "Terminate",
+                                    "inputs": {
+                                        "runStatus": "Cancelled"
+                                    }
+                                }
+                            }
+                        },
+                        "runAfter": {
+                            "Get_GUID_by_key": [
+                                "SUCCEEDED"
+                            ]
+                        }
+                    },
+                    "Succeeded_200": {
+                        "type": "Terminate",
+                        "inputs": {
+                            "runStatus": "Succeeded"
+                        },
+                        "runAfter": {
+                            "Work_Task_exists": [
+                                "SUCCEEDED"
+                            ]
+                        }
+                    }
+                },
+                "runAfter": {}
+            },
+            "Terminate": {
+                "type": "Terminate",
+                "inputs": {
+                    "runStatus": "Failed",
+                    "runError": {
+                        "code": "500",
+                        "message": "{\n  \"error\": \"Internal Server Error\",\n  \"taskSeq\": \"@{triggerBody()?['WorkTaskAssignment']?['TaskSeq']}\",\n  \"executionInstanceSeq\": \"@{triggerBody()?['WorkTaskAssignment']?['ExecutionInstanceSeq']}\",\n  \"runId\": \"@{workflow().run.name}\"\n}"
+                    }
+                },
+                "runAfter": {
+                    "WorkTaskAssignment_table": [
+                        "TIMEDOUT",
+                        "SKIPPED",
+                        "FAILED"
+                    ]
+                }
+            }
+        },
+        "contentVersion": "1.0.0.0",
+        "outputs": {},
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Http",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "WorkTaskAssignment": {
+                  "type": "object",
+                  "properties": {
+                    "TaskSeq": {
+                      "type": "string"
+                    },
+                    "ExecutionInstanceSeq": {
+                      "type": "string"
+                    },
+                    "AssignmentStart": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "AssignmentFinish": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "AllocatedStart": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "AllocatedFinish": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "CancelCause": {
+                      "type": "string"
+                    },
+                    "IncompletionCause": {
+                      "type": "string"
+                    },
+                    "WorkStart": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "WorkFinish": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "ActualWorkedHours": {
+                      "type": "number"
+                    },
+                    "ResourceId": {
+                      "type": "string"
+                    },
+                    "Objstate": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "TaskSeq",
+                    "ExecutionInstanceSeq"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "kind": "Stateful"
+}

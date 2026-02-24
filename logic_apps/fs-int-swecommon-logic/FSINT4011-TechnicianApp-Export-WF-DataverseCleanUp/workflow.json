@@ -1,0 +1,150 @@
+{
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "actions": {
+      "Init_DateTimeMinus30Days": {
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "DateTimeMinus30Days",
+              "type": "string",
+              "value": "@{formatDateTime(  convertTimeZone(    addDays(utcNow(), -30),    'UTC',    'W. Europe Standard Time'  ),  'yyyy-MM-ddTHH:mm:ssZ')}"
+            }
+          ]
+        },
+        "runAfter": {}
+      },
+      "Compose": {
+        "type": "Compose",
+        "inputs": "(kict_objstate eq 'CANCELLED' or kict_objstate eq 'FINISHED') and modifiedon le @{variables('DateTimeMinus30Days')}",
+        "runAfter": {
+          "Init_DateTimeMinus30Days": [
+            "SUCCEEDED"
+          ]
+        }
+      },
+      "WorkTask_CascadeDelete": {
+        "type": "Scope",
+        "actions": {
+          "List_WorkTasks": {
+            "type": "Http",
+            "inputs": {
+              "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_worktasks?$filter=', outputs('Compose'))}",
+              "method": "GET",
+              "headers": {
+                "Accept": "application/json;odata.metadata=full",
+                "Prefer": "odata.include-annotations=*"
+              },
+              "authentication": {
+                "type": "ManagedServiceIdentity",
+                "audience": "@{parameters('DataverseOrganization')}"
+              }
+            },
+            "runtimeConfiguration": {
+              "paginationPolicy": {
+                "minimumItemCount": 10000
+              }
+            }
+          },
+          "For_each_WorkTask": {
+            "type": "Foreach",
+            "foreach": "@body('List_WorkTasks')?['value']",
+            "actions": {
+              "Delete_a_WorkTask": {
+                "type": "Http",
+                "inputs": {
+                  "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_worktasks(', item()?['kict_worktaskid'], ')')}",
+                  "method": "DELETE",
+                  "headers": {
+                    "Accept": "application/json"
+                  },
+                  "authentication": {
+                    "type": "ManagedServiceIdentity",
+                    "audience": "@{parameters('DataverseOrganization')}"
+                  }
+                },
+                "runAfter": {
+                  "For_each_WorkTaskDocument": [
+                    "Succeeded"
+                  ]
+                }
+              },
+              "List_WorkTaskDocuments": {
+                "type": "Http",
+                "inputs": {
+                  "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_worktaskdocuments?$select=kict_blobfilepath&$filter=kict_taskseq eq ', item()?['kict_taskseq'])}",
+                  "method": "GET",
+                  "headers": {
+                    "Accept": "application/json;odata.metadata=full",
+                    "Prefer": "odata.include-annotations=*"
+                  },
+                  "authentication": {
+                    "type": "ManagedServiceIdentity",
+                    "audience": "@{parameters('DataverseOrganization')}"
+                  }
+                }
+              },
+              "For_each_WorkTaskDocument": {
+                "type": "Foreach",
+                "foreach": "@body('List_WorkTaskDocuments')?['value']",
+                "actions": {
+                  "Delete_a_blob": {
+                    "type": "ServiceProvider",
+                    "inputs": {
+                      "parameters": {
+                        "containerName": "technician-app",
+                        "blobName": "@{item()?['kict_blobfilepath']}"
+                      },
+                      "serviceProviderConfiguration": {
+                        "connectionName": "conn-swecommon-internal-blob",
+                        "operationId": "deleteBlob",
+                        "serviceProviderId": "/serviceProviders/AzureBlob"
+                      }
+                    }
+                  }
+                },
+                "runAfter": {
+                  "List_WorkTaskDocuments": [
+                    "SUCCEEDED"
+                  ]
+                }
+              }
+            },
+            "runAfter": {
+              "List_WorkTasks": [
+                "SUCCEEDED"
+              ]
+            }
+          }
+        },
+        "runAfter": {
+          "Compose": [
+            "SUCCEEDED"
+          ]
+        }
+      }
+    },
+    "contentVersion": "1.0.0.0",
+    "outputs": {},
+    "triggers": {
+      "Recurrence": {
+        "type": "Recurrence",
+        "recurrence": {
+          "interval": 1,
+          "frequency": "Day",
+          "timeZone": "W. Europe Standard Time",
+          "schedule": {
+            "hours": [
+              2
+            ],
+            "minutes": [
+              0
+            ]
+          }
+        }
+      }
+    }
+  },
+  "kind": "Stateful"
+}

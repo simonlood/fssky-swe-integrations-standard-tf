@@ -1,0 +1,156 @@
+trigger: none
+
+pool:
+    ##vmImage: ubuntu-latest
+    name: fs-core-vmss-devops-agent-linux
+
+parameters:
+    - name: target_environment
+      displayName: Target environment
+      values:
+          - dev
+          - test
+          - prod
+    - name: run_terraform
+      displayName: Run Terraform
+      type: boolean
+      default: false
+    - name: deploy_logic_app_standard
+      displayName: Deploy Logic App Standard
+      type: string
+      default: none
+      values:
+          - none
+          - fs-int-swecommon-logic
+    - name: deploy_function_app
+      displayName: Deploy Function App
+      type: string
+      default: none
+      values:
+          - none
+          - fs-int-swecommon-func-dotnet
+    - name: deploy_web_api_app
+      displayName: Deploy Web Api App
+      type: string
+      default: none
+      values:
+          - none
+          - fs-int-ifs-api-article
+          - fs-int-ifs-api-file
+          - fs-int-ifs-api-service
+          - fs-int-ifs-api-person
+          - fs-int-ifs-api-supplier
+          - fs-int-ifs-api-techapp
+variables:
+    - template: ./configuration/environment/environment_variables.yml
+      parameters:
+          environment: ${{parameters.target_environment}}
+    - name: terraform_version
+      value: 1.5.7
+
+resources:
+    repositories:
+        - repository: cicd_components
+          type: git
+          name: IacModules/cicd_components
+          ref: refs/heads/feature/ipaas ##refs/heads/copy_config ##  Selects branch for cicd_components.
+
+        - repository: solution
+          type: git
+          name: IntegrationsStandardSweCommon/IntegrationsStandardSweCommon
+          ref: $(Build.SourceBranch) ##refs/heads/main ## Selects branch for solution repository.
+
+stages:
+    # --------------------------------------------- Infra ------------------------------------------
+    - stage: deploy_infra_to_${{parameters.target_environment}}
+      condition: eq(${{ parameters.run_terraform }}, true)
+      jobs:
+          - template: pipelines/terraform_with_manual_approval.yml@cicd_components
+            parameters:
+                terraform_version: $(terraform_version)
+                run_terraform_apply: true
+                # tf_log_level: TRACE
+
+    # # --------------------------------------------- Resource contents ----------------------------
+    - stage: deploy_resource_contents_to_${{parameters.target_environment}}
+      condition: and(
+          not(failed('deploy_infra_to_${{parameters.target_environment}}')),
+          or(
+          ne('${{parameters.deploy_logic_app_standard}}', 'none'),
+          ne('${{parameters.deploy_function_app}}', 'none'),
+          ne('${{parameters.deploy_web_api_app}}', 'none')
+          )
+          )
+      jobs:
+          - job: PrintDirectory
+            displayName: Print Pipeline Directory
+            steps:
+                - pwsh: tree $(Pipeline.Workspace)
+                  displayName: Print workspace tree
+          # # ---------------------------------------------- Deploy Logic App Standard --------------------
+          - ${{ if ne(parameters.deploy_logic_app_standard, 'none') }}:
+                - ${{ if eq(parameters.deploy_logic_app_standard, 'fs-int-swecommon-logic') }}:
+                      - template: pipelines/deploy_logic_app_standard.yml@cicd_components
+                        parameters:
+                            logic_app_resource_group: fs-int-swecommon-rg-${{parameters.target_environment}}
+                            logic_app_name: fs-int-swecommon-logic-${{parameters.target_environment}}
+                            logic_app_folder_name: fs-int-swecommon-logic
+          # # ---------------------------------------------- Deploy Function Apps -------------------------
+          - ${{ if ne(parameters.deploy_function_app, 'none') }}:
+                - ${{ if eq(parameters.deploy_function_app, 'fs-int-swecommon-func-dotnet') }}:
+                      - template: pipelines/build_and_deploy_function_app_dotnet.yml@cicd_components
+                        parameters:
+                            function_app_name: fs-int-swecommon-dotnet-${{parameters.target_environment}}
+                            function_app_folder_name: fs-int-swecommon-func-dotnet
+                            dotnet_version: 8.x
+                            execution_model: isolated ## inProcess
+          # # ---------------------------------------------- Deploy Web Api Apps -------------------------
+          - ${{ if ne(parameters.deploy_web_api_app, 'none') }}:
+                - ${{ if eq(parameters.deploy_web_api_app, 'fs-int-ifs-api-article') }}:
+                      - template: pipelines/build_and_deploy_web_api_app_dotnet.yml@cicd_components
+                        parameters:
+                            web_api_app_name: fs-int-ifs-api-article-${{parameters.target_environment}}
+                            web_api_app_folder_name: fs-int-ifs-api-article-dotnet
+                            dotnet_version: 8.x
+                            storage_account_name: fsintswecommonstlogs${{parameters.target_environment}}
+                            project_name: IFS.Article.WebApi
+                - ${{ if eq(parameters.deploy_web_api_app, 'fs-int-ifs-api-file') }}:
+                      - template: pipelines/build_and_deploy_web_api_app_dotnet.yml@cicd_components
+                        parameters:
+                            web_api_app_name: fs-int-ifs-api-file-${{parameters.target_environment}}
+                            web_api_app_folder_name: fs-int-ifs-api-file-dotnet
+                            dotnet_version: 8.x
+                            storage_account_name: fsintswecommonstlogs${{parameters.target_environment}}
+                            project_name: IFS.File.WebApi
+                - ${{ if eq(parameters.deploy_web_api_app, 'fs-int-ifs-api-service') }}:
+                      - template: pipelines/build_and_deploy_web_api_app_dotnet.yml@cicd_components
+                        parameters:
+                            web_api_app_name: fs-int-ifs-api-service-${{parameters.target_environment}}
+                            web_api_app_folder_name: fs-int-ifs-api-service-dotnet
+                            dotnet_version: 8.x
+                            storage_account_name: fsintswecommonstlogs${{parameters.target_environment}}
+                            project_name: IFS.Service.WebApi
+                - ${{ if eq(parameters.deploy_web_api_app, 'fs-int-ifs-api-person') }}:
+                      - template: pipelines/build_and_deploy_web_api_app_dotnet.yml@cicd_components
+                        parameters:
+                            web_api_app_name: fs-int-ifs-api-person-${{parameters.target_environment}}
+                            web_api_app_folder_name: fs-int-ifs-api-person-dotnet
+                            dotnet_version: 8.x
+                            storage_account_name: fsintswecommonstlogs${{parameters.target_environment}}
+                            project_name: IFS.Person.WebApi
+                - ${{ if eq(parameters.deploy_web_api_app, 'fs-int-ifs-api-supplier') }}:
+                      - template: pipelines/build_and_deploy_web_api_app_dotnet.yml@cicd_components
+                        parameters:
+                            web_api_app_name: fs-int-ifs-api-supplier-${{parameters.target_environment}}
+                            web_api_app_folder_name: fs-int-ifs-api-supplier-dotnet
+                            dotnet_version: 8.x
+                            storage_account_name: fsintswecommonstlogs${{parameters.target_environment}}
+                            project_name: IFS.Supplier.WebApi
+                - ${{ if eq(parameters.deploy_web_api_app, 'fs-int-ifs-api-techapp') }}:
+                      - template: pipelines/build_and_deploy_web_api_app_dotnet.yml@cicd_components
+                        parameters:
+                            web_api_app_name: fs-int-ifs-api-techapp-${{parameters.target_environment}}
+                            web_api_app_folder_name: fs-int-ifs-api-techapp-dotnet
+                            dotnet_version: 8.x
+                            storage_account_name: fsintswecommonstlogs${{parameters.target_environment}}
+                            project_name: TechApp.WebApi

@@ -1,0 +1,115 @@
+{
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "contentVersion": "1.0.0.0",
+    "triggers": {
+      "manual": {
+        "type": "Request",
+        "kind": "Http",
+        "inputs": {
+          "schema": {}
+        }
+      }
+    },
+    "actions": {
+      "Convert_time_zone": {
+        "type": "Expression",
+        "kind": "ConvertTimeZone",
+        "inputs": {
+          "baseTime": "@utcNow()",
+          "sourceTimeZone": "UTC",
+          "destinationTimeZone": "W. Europe Standard Time",
+          "formatString": "yyyy-MM-ddTHHmmss"
+        },
+        "runAfter": {}
+      },
+      "Compose_XML": {
+        "type": "Compose",
+        "inputs": "@xml(triggerBody())",
+        "runAfter": {
+          "Convert_time_zone": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Initialize_projectNo": {
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "projectNo",
+              "type": "string",
+              "value": "@{first(xpath(outputs('Compose_XML'), '/*[local-name()=\"SymbrioXMLProjectIn\"]/*[local-name()=\"Project\"]/*[local-name()=\"ProjectNo\"]/text()'))}"
+            }
+          ]
+        },
+        "runAfter": {
+          "Compose_XML": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Response": {
+        "type": "Response",
+        "kind": "Http",
+        "inputs": {
+          "statusCode": 200,
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "Filename": "project__@{body('Convert_time_zone')}.xml",
+            "Output": "",
+            "RunId": "",
+            "StatusCode": "200",
+            "TaskSeq": ""
+          }
+        },
+        "runAfter": {
+          "Upload_blob_to_storage_container_based_on_a_URI": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Response_Unable_to_write_to_file": {
+        "type": "Response",
+        "kind": "Http",
+        "inputs": {
+          "statusCode": 500,
+          "body": {
+            "Error": "Unable to write file to blob"
+          }
+        },
+        "runAfter": {
+          "Upload_blob_to_storage_container_based_on_a_URI": [
+            "TimedOut",
+            "Skipped",
+            "Failed"
+          ]
+        }
+      },
+      "Upload_blob_to_storage_container_based_on_a_URI": {
+        "type": "ServiceProvider",
+        "inputs": {
+          "parameters": {
+            "blobUri": "symbriobatchproject/@{body('Convert_time_zone')}_@{variables('projectNo')}.xml",
+            "content": "@triggerBody()",
+            "overrideIfExists": "true"
+          },
+          "serviceProviderConfiguration": {
+            "connectionName": "conn-swecommon-internal-blob",
+            "operationId": "uploadBlobFromUri",
+            "serviceProviderId": "/serviceProviders/AzureBlob"
+          }
+        },
+        "runAfter": {
+          "Initialize_projectNo": [
+            "SUCCEEDED"
+          ]
+        }
+      }
+    },
+    "outputs": {}
+  },
+  "kind": "Stateful"
+}

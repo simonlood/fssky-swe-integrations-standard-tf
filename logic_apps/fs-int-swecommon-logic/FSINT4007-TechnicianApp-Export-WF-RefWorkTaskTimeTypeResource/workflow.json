@@ -1,0 +1,371 @@
+{
+    "definition": {
+        "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+        "actions": {
+            "Get_data": {
+                "type": "Scope",
+                "actions": {
+                    "Get_WoTimeTypeResource": {
+                        "type": "Http",
+                      "inputs": {
+                        "uri": "@{parameters('IfsTechAppWebApiUri')}/WorkOrderTimeType/WoTimeTypeResource",
+                        "method": "GET",
+                        "headers": {
+                          "x-api-key": "@parameters('IFSAPIKey')"
+                        },
+                        "queries": {
+                          "filter": "Contract eq 'DS'"
+                        }
+                      },
+                        "runtimeConfiguration": {
+                            "contentTransfer": {
+                                "transferMode": "Chunked"
+                            }
+                        }
+                    },
+                    "Parse_WoTimeTypeResource": {
+                        "type": "ParseJson",
+                        "inputs": {
+                            "content": "@body('Get_WoTimeTypeResource')",
+                            "schema": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "Contract": {
+                                            "type": "string"
+                                        },
+                                        "TimeTypeId": {
+                                            "type": "string"
+                                        },
+                                        "ResourceSeq": {
+                                            "type": "integer"
+                                        },
+                                        "ResourceGroup": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "Contract",
+                                        "TimeTypeId",
+                                        "ResourceSeq"
+                                    ]
+                                }
+                            }
+                        },
+                        "runAfter": {
+                            "Get_WoTimeTypeResource": [
+                                "SUCCEEDED"
+                            ]
+                        }
+                    },
+                    "List_RefWorkTaskTimeTypeResource": {
+                        "type": "Http",
+                        "inputs": {
+                            "method": "GET",
+                            "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_refworktasktimetyperesources?$select=kict_refworktasktimetyperesourceid,kict_contract_timetypeid_resourceseq,kict_contract,kict_timetypeid,kict_resourceseq,kict_resourcegroup')}",
+                            "headers": {
+                                "Accept": "application/json;odata.metadata=full",
+                                "Prefer": "odata.include-annotations=*"
+                            },
+                            "authentication": {
+                                "type": "ManagedServiceIdentity",
+                                "audience": "@{parameters('DataverseOrganization')}"
+                            }
+                        },
+                        "runAfter": {
+                            "Parse_WoTimeTypeResource": [
+                                "Succeeded"
+                            ]
+                        }
+                    }
+                },
+                "runAfter": {}
+            },
+            "Compare_data": {
+                "type": "Scope",
+                "actions": {
+                    "WoTimeTypeResource": {
+                        "type": "Select",
+                        "inputs": {
+                            "from": "@body('Parse_WoTimeTypeResource')",
+                            "select": "@concat(\r\n  item()?['Contract'], \r\n  '-', \r\n  item()?['TimeTypeId'], \r\n  '-',\r\n  item()?['ResourceSeq'])"
+                        }
+                    },
+                    "WorkTaskTimeTypeResource": {
+                        "type": "Select",
+                        "inputs": {
+                            "from": "@body('List_RefWorkTaskTimeTypeResource')?['value']",
+                            "select": "@item()?['kict_contract_timetypeid_resourceseq']"
+                        },
+                        "runAfter": {
+                            "WoTimeTypeResource": [
+                                "SUCCEEDED"
+                            ]
+                        }
+                    },
+                    "Union_WoTimeTypeResource_amd_WorkTaskTimeTypeResource": {
+                        "type": "Compose",
+                        "inputs": "@union(\r\n  body('WoTimeTypeResource'), \r\n  body('WorkTaskTimeTypeResource')\r\n  )",
+                        "runAfter": {
+                            "WorkTaskTimeTypeResource": [
+                                "SUCCEEDED"
+                            ]
+                        }
+                    },
+                    "WorkTaskTimeTypeResources_to_delete": {
+                        "type": "Query",
+                        "inputs": {
+                            "from": "@outputs('Union_WoTimeTypeResource_amd_WorkTaskTimeTypeResource')",
+                            "where": "@and(\r\n  contains(\r\n    body('WorkTaskTimeTypeResource'), \r\n    item()\r\n  ), \r\n  not(\r\n    contains(\r\n      body('WoTimeTypeResource'), \r\n      item()\r\n    )\r\n  )\r\n)"
+                        },
+                        "runAfter": {
+                            "Union_WoTimeTypeResource_amd_WorkTaskTimeTypeResource": [
+                                "SUCCEEDED"
+                            ]
+                        }
+                    },
+                    "WorkTaskTimeTypeResources_to_insert": {
+                        "type": "Query",
+                        "inputs": {
+                            "from": "@outputs('Union_WoTimeTypeResource_amd_WorkTaskTimeTypeResource')",
+                            "where": "@and(\r\n  contains(\r\n    body('WoTimeTypeResource'), \r\n    item()\r\n  ),\r\n  not(\r\n    contains(\r\n      body('WorkTaskTimeTypeResource'), \r\n      item()\r\n    )\r\n  )\r\n)"
+                        },
+                        "runAfter": {
+                            "Union_WoTimeTypeResource_amd_WorkTaskTimeTypeResource": [
+                                "SUCCEEDED"
+                            ]
+                        }
+                    }
+                },
+                "runAfter": {
+                    "Get_data": [
+                        "SUCCEEDED"
+                    ]
+                }
+            },
+            "Dataverse_actions": {
+                "type": "Scope",
+                "actions": {
+                    "For_each_RefWorkTaskTimeTypeResource_to_delete": {
+                        "type": "Foreach",
+                        "foreach": "@body('WorkTaskTimeTypeResources_to_delete')",
+                        "actions": {
+                            "Delete_a_row": {
+                                "type": "Http",
+                                "inputs": {
+                                    "method": "DELETE",
+                                    "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_refworktasktimetyperesources(', body('Get_RefWorkTaskTimeTypeResource_GUID_for_delete')?[0]?['kict_refworktasktimetyperesourceid'], ')')}",
+                                    "headers": {
+                                        "Accept": "application/json"
+                                    },
+                                    "authentication": {
+                                        "type": "ManagedServiceIdentity",
+                                        "audience": "@{parameters('DataverseOrganization')}"
+                                    }
+                                },
+                                "runAfter": {
+                                    "Get_RefWorkTaskTimeTypeResource_GUID_for_delete": [
+                                        "Succeeded"
+                                    ]
+                                }
+                            },
+                            "Get_RefWorkTaskTimeTypeResource_GUID_for_delete": {
+                                "type": "Query",
+                                "inputs": {
+                                    "from": "@body('List_RefWorkTaskTimeTypeResource')?['value']",
+                                    "where": "@equals(item()?['kict_contract_timetypeid_resourceseq'],items('For_each_RefWorkTaskTimeTypeResource_to_delete'))"
+                                }
+                            }
+                        }
+                    },
+                    "Condition": {
+                        "type": "If",
+                        "expression": {
+                            "and": [
+                                {
+                                    "greater": [
+                                        "@length(body('WorkTaskTimeTypeResources_to_insert'))",
+                                        0
+                                    ]
+                                }
+                            ]
+                        },
+                        "actions": {
+                            "Get_data_from_related_tables": {
+                                "type": "Scope",
+                                "actions": {
+                                    "List_RefWorkTaskTimeType": {
+                                        "type": "Http",
+                                        "inputs": {
+                                            "method": "GET",
+                                            "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_refworktasktimetypes?$select=kict_refworktasktimetypeid,kict_contracttimetypeid')}",
+                                            "headers": {
+                                                "Accept": "application/json;odata.metadata=full",
+                                                "Prefer": "odata.include-annotations=*"
+                                            },
+                                            "authentication": {
+                                                "type": "ManagedServiceIdentity",
+                                                "audience": "@{parameters('DataverseOrganization')}"
+                                            }
+                                        }
+                                    },
+                                    "List_RefResourceGroup": {
+                                        "type": "Http",
+                                        "inputs": {
+                                            "method": "GET",
+                                            "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_refresourcegroups?$select=kict_refresourcegroupid,kict_resourceseq')}",
+                                            "headers": {
+                                                "Accept": "application/json;odata.metadata=full",
+                                                "Prefer": "odata.include-annotations=*"
+                                            },
+                                            "authentication": {
+                                                "type": "ManagedServiceIdentity",
+                                                "audience": "@{parameters('DataverseOrganization')}"
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            "For_each_RefWorkTaskTimeTypeResource_to_insert": {
+                                "type": "Foreach",
+                                "foreach": "@body('WorkTaskTimeTypeResources_to_insert')",
+                                "actions": {
+                                    "Get_GUID_from_related_tables": {
+                                        "type": "Scope",
+                                        "actions": {
+                                            "Get_RefWorkTaskTimeType_GUID_for_insert": {
+                                                "type": "Query",
+                                                "inputs": {
+                                                    "from": "@body('List_RefWorkTaskTimeType')?['value']",
+                                                    "where": "@equals(item()?['kict_contracttimetypeid'],concat(\r\n  substring(\r\n    items('For_each_RefWorkTaskTimeTypeResource_to_insert'),\r\n    0,\r\n    indexOf(items('For_each_RefWorkTaskTimeTypeResource_to_insert'), '-')\r\n  ),\r\n  '-',\r\n  substring(\r\n    items('For_each_RefWorkTaskTimeTypeResource_to_insert'),\r\n    add(indexOf(items('For_each_RefWorkTaskTimeTypeResource_to_insert'), '-'), 1),\r\n    sub(\r\n      lastIndexOf(items('For_each_RefWorkTaskTimeTypeResource_to_insert'), '-'),\r\n      add(indexOf(items('For_each_RefWorkTaskTimeTypeResource_to_insert'), '-'), 1)\r\n    )\r\n  )\r\n))"
+                                                }
+                                            },
+                                            "Get_RefResourceGroup_GUID_for_insert": {
+                                                "type": "Query",
+                                                "inputs": {
+                                                    "from": "@body('List_RefResourceGroup')?['value']",
+                                                    "where": "@equals(item()?['kict_resourceseq'],substring(\r\n  items('For_each_RefWorkTaskTimeTypeResource_to_insert'),\r\n  add(\r\n    lastIndexOf(items('For_each_RefWorkTaskTimeTypeResource_to_insert'), '-'),\r\n    1\r\n  ),\r\n  sub(\r\n    length(items('For_each_RefWorkTaskTimeTypeResource_to_insert')),\r\n    add(\r\n      lastIndexOf(items('For_each_RefWorkTaskTimeTypeResource_to_insert'), '-'),\r\n      1\r\n    )\r\n  )\r\n))"
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "Add_a_new_row": {
+                                        "type": "Http",
+                                        "inputs": {
+                                            "method": "POST",
+                                            "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_refworktasktimetyperesources')}",
+                                            "headers": {
+                                                "Accept": "application/json",
+                                                "Prefer": "return=representation,odata.include-annotations=*"
+                                            },
+                                            "body": {
+                                                "kict_contract": "@body('Parse_WoTimeTypeResource_for_insert')?['Contract']",
+                                                "kict_contract_timetypeid_resourceseq": "@{body('Parse_WoTimeTypeResource_for_insert')?['Contract']}-@{body('Parse_WoTimeTypeResource_for_insert')?['TimeTypeId']}-@{body('Parse_WoTimeTypeResource_for_insert')?['ResourceSeq']}",
+                                                "kict_RefResourceGroup@odata.bind": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/', body('Get_RefResourceGroup_GUID_for_insert')?[0]?['@odata.id'])}",
+                                                "kict_refworktasktimetype@odata.bind": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/', body('Get_RefWorkTaskTimeType_GUID_for_insert')?[0]?['@odata.id'])}",
+                                                "kict_resourcegroup": "@body('Parse_WoTimeTypeResource_for_insert')?['ResourceGroup']",
+                                                "kict_timetypeid": "@body('Parse_WoTimeTypeResource_for_insert')?['TimeTypeId']",
+                                                "kict_resourceseq": "@body('Parse_WoTimeTypeResource_for_insert')?['ResourceSeq']"
+                                            },
+                                            "authentication": {
+                                                "type": "ManagedServiceIdentity",
+                                                "audience": "@{parameters('DataverseOrganization')}"
+                                            }
+                                        },
+                                        "runAfter": {
+                                            "Parse_WoTimeTypeResource_for_insert": [
+                                                "Succeeded"
+                                            ]
+                                        }
+                                    },
+                                    "WoTimeTypeResource_for_insert": {
+                                        "type": "Compose",
+                                        "inputs": {
+                                            "Contract": "@{body('Get_WoTimeTypeResource_for_insert')?[0]?['Contract']}",
+                                            "TimeTypeId": "@{body('Get_WoTimeTypeResource_for_insert')?[0]?['TimeTypeId']}",
+                                            "ResourceSeq": "@body('Get_WoTimeTypeResource_for_insert')?[0]?['ResourceSeq']",
+                                            "ResourceGroup": "@{body('Get_WoTimeTypeResource_for_insert')?[0]?['ResourceGroup']}"
+                                        },
+                                        "runAfter": {
+                                            "Get_WoTimeTypeResource_for_insert": [
+                                                "SUCCEEDED"
+                                            ]
+                                        }
+                                    },
+                                    "Get_WoTimeTypeResource_for_insert": {
+                                        "type": "Query",
+                                        "inputs": {
+                                            "from": "@body('Parse_WoTimeTypeResource')",
+                                            "where": "@equals(concat(\r\n  item()?['Contract'], \r\n  '-', \r\n  item()?['TimeTypeId']\r\n  ,\r\n  '-',\r\n  item()?['ResourceSeq']\r\n),items('For_each_RefWorkTaskTimeTypeResource_to_insert'))"
+                                        },
+                                        "runAfter": {
+                                            "Get_GUID_from_related_tables": [
+                                                "SUCCEEDED"
+                                            ]
+                                        }
+                                    },
+                                    "Parse_WoTimeTypeResource_for_insert": {
+                                        "type": "ParseJson",
+                                        "inputs": {
+                                            "content": "@outputs('WoTimeTypeResource_for_insert')",
+                                            "schema": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "Contract": {
+                                                        "type": "string"
+                                                    },
+                                                    "TimeTypeId": {
+                                                        "type": "string"
+                                                    },
+                                                    "ResourceSeq": {
+                                                        "type": "integer"
+                                                    },
+                                                    "ResourceGroup": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "runAfter": {
+                                            "WoTimeTypeResource_for_insert": [
+                                                "SUCCEEDED"
+                                            ]
+                                        }
+                                    }
+                                },
+                                "runAfter": {
+                                    "Get_data_from_related_tables": [
+                                        "SUCCEEDED"
+                                    ]
+                                }
+                            }
+                        },
+                        "else": {
+                            "actions": {}
+                        }
+                    }
+                },
+                "runAfter": {
+                    "Compare_data": [
+                        "SUCCEEDED"
+                    ]
+                }
+            }
+        },
+        "contentVersion": "1.0.0.0",
+        "outputs": {},
+        "triggers": {
+            "Recurrence": {
+                "type": "Recurrence",
+                "recurrence": {
+                    "interval": 2,
+                    "frequency": "Hour",
+                    "startTime": "2025-10-10T12:45:00Z",
+                    "timeZone": "W. Europe Standard Time"
+                }
+            }
+        }
+    },
+    "kind": "Stateful"
+}

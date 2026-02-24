@@ -1,0 +1,250 @@
+{
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "contentVersion": "1.0.0.0",
+    "triggers": {
+      "Recurrence": {
+        "type": "Recurrence",
+        "recurrence": {
+          "interval": 10,
+          "frequency": "Minute",
+          "timeZone": "W. Europe Standard Time"
+        }
+      }
+    },
+    "actions": {
+      "Init_projectString": {
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "projectString",
+              "type": "string",
+              "value": "<?xml version=\"1.0\" encoding=\"utf-8\"?><SymbrioXMLProjects xmlns=\"http://www.symbrio.com/schemas/symbrioprojectin20133\">"
+            }
+          ]
+        },
+        "runAfter": {}
+      },
+      "Check_if_any_blobs": {
+        "type": "If",
+        "expression": {
+          "and": [
+            {
+              "greater": [
+                "@length(body('List_all_the_blobs_using_path')?['blobs'])",
+                0
+              ]
+            }
+          ]
+        },
+        "actions": {
+          "For_each": {
+            "type": "Foreach",
+            "foreach": "@body('List_all_the_blobs_using_path')?['blobs']",
+            "actions": {
+              "Append_to_string_variable": {
+                "type": "AppendToStringVariable",
+                "inputs": {
+                  "name": "projectString",
+                  "value": "@replace(string(body('Read_blob_content_based_on_URI')?['content']), '<?xml version=\"1.0\" encoding=\"utf-8\"?>', '')"
+                },
+                "runAfter": {
+                  "Read_blob_content_based_on_URI": [
+                    "Succeeded"
+                  ]
+                }
+              },
+              "Read_blob_content_based_on_URI": {
+                "type": "ServiceProvider",
+                "inputs": {
+                  "parameters": {
+                    "blobUri": "@items('For_each')?['blobFullPathWithContainer']"
+                  },
+                  "serviceProviderConfiguration": {
+                    "connectionName": "conn-swecommon-internal-blob",
+                    "operationId": "readBlobFromUri",
+                    "serviceProviderId": "/serviceProviders/AzureBlob"
+                  }
+                }
+              },
+              "Delete_a_blob_based_on_a_URI": {
+                "type": "ServiceProvider",
+                "inputs": {
+                  "parameters": {
+                    "blobUri": "@items('For_each')?['blobFullPathWithContainer']"
+                  },
+                  "serviceProviderConfiguration": {
+                    "connectionName": "conn-swecommon-internal-blob",
+                    "operationId": "deleteBlobFromUri",
+                    "serviceProviderId": "/serviceProviders/AzureBlob"
+                  }
+                },
+                "runAfter": {
+                  "Append_to_string_variable": [
+                    "SUCCEEDED"
+                  ]
+                }
+              }
+            },
+            "runtimeConfiguration": {
+              "concurrency": {
+                "repetitions": 1
+              }
+            }
+          },
+          "Append_to_string_variable_closing_tag": {
+            "type": "AppendToStringVariable",
+            "inputs": {
+              "name": "projectString",
+              "value": "</SymbrioXMLProjects>"
+            },
+            "runAfter": {
+              "For_each": [
+                "Succeeded"
+              ]
+            }
+          },
+          "Compose": {
+            "type": "Compose",
+            "inputs": "@variables('projectString')",
+            "runAfter": {
+              "Append_to_string_variable_closing_tag": [
+                "Succeeded"
+              ]
+            }
+          },
+          "Archive_-_Upload_blob_to_storage_container_based_on_a_URI": {
+            "type": "ServiceProvider",
+            "inputs": {
+              "parameters": {
+                "blobUri": "symbriobatchprojectarchive/@{variables('dateTimeNow')}-@{workflow()['run']['name']}.xml",
+                "content": "@outputs('Compose')"
+              },
+              "serviceProviderConfiguration": {
+                "connectionName": "conn-swecommon-internal-blob",
+                "operationId": "uploadBlobFromUri",
+                "serviceProviderId": "/serviceProviders/AzureBlob"
+              }
+            },
+            "runAfter": {
+              "Upload_file_content": [
+                "Succeeded"
+              ]
+            }
+          },
+          "Error_-_Upload_blob_to_storage_container_based_on_a_URI": {
+            "type": "ServiceProvider",
+            "inputs": {
+              "parameters": {
+                "blobUri": "symbriobatchprojecterror/@{variables('incomingFilePath')}-@{workflow()['run']['name']}.xml",
+                "content": "@outputs('Compose')"
+              },
+              "serviceProviderConfiguration": {
+                "connectionName": "conn-swecommon-internal-blob",
+                "operationId": "uploadBlobFromUri",
+                "serviceProviderId": "/serviceProviders/AzureBlob"
+              }
+            },
+            "runAfter": {
+              "Upload_file_content": [
+                "Skipped",
+                "Failed",
+                "TimedOut"
+              ]
+            }
+          },
+          "Upload_file_content": {
+            "type": "ServiceProvider",
+            "inputs": {
+              "parameters": {
+                "filePath": "@{variables('incomingFilePath')}/project_batch_@{variables('dateTimeNow')}.xml",
+                "overWriteFileIfExists": true,
+                "content": "@variables('projectString')"
+              },
+              "serviceProviderConfiguration": {
+                "connectionName": "conn-swecommon-internal-symbriosftp",
+                "operationId": "uploadFileContent",
+                "serviceProviderId": "/serviceProviders/Sftp"
+              }
+            },
+            "runAfter": {
+              "Compose": [
+                "Succeeded"
+              ]
+            }
+          }
+        },
+        "else": {
+          "actions": {
+            "Cancelled": {
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Cancelled"
+              }
+            }
+          }
+        },
+        "runAfter": {
+          "List_all_the_blobs_using_path": [
+            "Succeeded"
+          ]
+        }
+      },
+      "List_all_the_blobs_using_path": {
+        "type": "ServiceProvider",
+        "inputs": {
+          "parameters": {
+            "containerName": "symbriobatchproject"
+          },
+          "serviceProviderConfiguration": {
+            "connectionName": "conn-swecommon-internal-blob",
+            "operationId": "listBlobs",
+            "serviceProviderId": "/serviceProviders/AzureBlob"
+          }
+        },
+        "runAfter": {
+          "Init_incomingFilePath": [
+            "SUCCEEDED"
+          ]
+        }
+      },
+      "Init_incomingFilePath": {
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "incomingFilePath",
+              "type": "string",
+              "value": "@{parameters('SymbrioSftpIncomingFilePath')}"
+            }
+          ]
+        },
+        "runAfter": {
+          "Init_dateTimeNow": [
+            "SUCCEEDED"
+          ]
+        }
+      },
+      "Init_dateTimeNow": {
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "dateTimeNow",
+              "type": "string",
+              "value": "@{convertTimeZone(utcNow(), 'UTC', 'W. Europe Standard Time', 'yyyy-MM-ddTHHmmss')}"
+            }
+          ]
+        },
+        "runAfter": {
+          "Init_projectString": [
+            "SUCCEEDED"
+          ]
+        }
+      }
+    },
+    "outputs": {}
+  },
+  "kind": "Stateful"
+}

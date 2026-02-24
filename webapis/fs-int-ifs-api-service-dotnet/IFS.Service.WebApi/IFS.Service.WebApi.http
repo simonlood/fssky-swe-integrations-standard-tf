@@ -1,0 +1,6 @@
+@IFS.Service.WebApi_HostAddress = http://localhost:5067
+
+GET {{IFS.Service.WebApi_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

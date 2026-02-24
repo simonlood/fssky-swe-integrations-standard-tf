@@ -1,0 +1,43 @@
+trigger: none
+
+pool:
+  ##vmImage: ubuntu-latest
+  name: fs-core-vmss-devops-agent-linux
+
+parameters:
+  - name: target_environment
+    displayName: Target environment
+    values:
+      - dev
+      - test
+      - prod
+
+variables:
+- template: ./configuration/environment/environment_variables_apim_ifs_article.yml
+  parameters:
+    environment: ${{parameters.target_environment}}
+- name: terraform_version
+  value: 1.5.7
+
+resources:
+  repositories:
+    - repository: cicd_components
+      type: git
+      name: IacModules/cicd_components
+      ref:  refs/heads/feature/ipaas ##refs/heads/copy_config ##  Selects branch for cicd_components.
+
+    - repository: solution
+      type: git
+      name: IntegrationsStandardSweCommon/IntegrationsStandardSweCommon
+      ref: $(Build.SourceBranch) ##refs/heads/main ## Selects branch for solution repository.
+
+stages:
+# --------------------------------------------- Apim ------------------------------------------
+- stage: Deploy_IFS_Article_api_to_Apim_${{parameters.target_environment}}
+  jobs:
+  - template: pipelines/terraform_with_manual_approval.yml@cicd_components
+    parameters:
+      terraform_version: $(terraform_version)
+      run_terraform_apply: true
+      workingDirectory: apis/ifs-article
+      # tf_log_level: TRACE

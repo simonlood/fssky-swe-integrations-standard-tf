@@ -1,0 +1,382 @@
+{
+    "definition": {
+        "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+        "actions": {
+            "Dataverse_actions": {
+                "type": "Scope",
+                "actions": {
+                    "Get_data": {
+                        "type": "Scope",
+                        "actions": {
+                            "For_each_AppUser": {
+                                "type": "Foreach",
+                                "foreach": "@body('List_AppUsers')?['value']",
+                                "actions": {
+                                    "Get_data_real": {
+                                        "type": "Scope",
+                                        "actions": {
+                                            "Get_Resource": {
+                                                "type": "Http",
+                                              "inputs": {
+                                                "uri": "@{parameters('IfsTechAppWebApiUri')}/ResourceDetails/Resource/@{item()?['kict_resourceseq']}/ResourceIdRef",
+                                                "method": "GET",
+                                                "headers": {
+                                                  "x-api-key": "@parameters('IFSAPIKey')"
+                                                }
+                                              },
+                                                "runtimeConfiguration": {
+                                                    "contentTransfer": {
+                                                        "transferMode": "Chunked"
+                                                    }
+                                                }
+                                            },
+                                            "Parse_Resource": {
+                                                "type": "ParseJson",
+                                                "inputs": {
+                                                    "content": "@body('Get_Resource')",
+                                                    "schema": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "ResourceId": {
+                                                                "type": "string"
+                                                            },
+                                                            "Site": {
+                                                                "type": "string"
+                                                            },
+                                                            "ResourceParentSeqsText": {
+                                                                "type": "string"
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                "runAfter": {
+                                                    "Get_Resource": [
+                                                        "SUCCEEDED"
+                                                    ]
+                                                }
+                                            },
+                                            "ResourceParentSeqs": {
+                                                "type": "Select",
+                                                "inputs": {
+                                                    "from": "@if(\r\n  equals(\r\n    body('Parse_Resource')?['ResourceParentSeqsText'], \r\n    null\r\n  ),\r\n  json('[]'),\r\n  split(body('Parse_Resource')?['ResourceParentSeqsText'], ', ')\r\n)\r\n",
+                                                    "select": "@int(item())"
+                                                },
+                                                "runAfter": {
+                                                    "Parse_Resource": [
+                                                        "SUCCEEDED"
+                                                    ]
+                                                }
+                                            },
+                                            "List_RefAppUserResourceGroup": {
+                                                "type": "Http",
+                                                "inputs": {
+                                                    "method": "GET",
+                                                    "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_refappuserresourcegroups?$select=kict_refappuserresourcegroupid,kict_companyresourceseqresourcegroupseq,kict_resourceparentseq&$filter=kict_company eq ''', items('For_each_AppUser')?['kict_company'], ''' and kict_resourceseq eq ', items('For_each_AppUser')?['kict_resourceseq'])}",
+                                                    "headers": {
+                                                        "Accept": "application/json;odata.metadata=full",
+                                                        "Prefer": "odata.include-annotations=*"
+                                                    },
+                                                    "authentication": {
+                                                        "type": "ManagedServiceIdentity",
+                                                        "audience": "@{parameters('DataverseOrganization')}"
+                                                    }
+                                                },
+                                                "runAfter": {
+                                                    "Active_ResourceParentSeqs": [
+                                                        "Succeeded"
+                                                    ]
+                                                }
+                                            },
+                                            "RefAppUserResourceGroup": {
+                                                "type": "Select",
+                                                "inputs": {
+                                                    "from": "@body('List_RefAppUserResourceGroup')?['value']",
+                                                    "select": "@item()?['kict_resourceparentseq']"
+                                                },
+                                                "runAfter": {
+                                                    "List_RefAppUserResourceGroup": [
+                                                        "SUCCEEDED"
+                                                    ]
+                                                }
+                                            },
+                                            "Union_ResourceParentSeqs_and_RefAppUserResourceGroup": {
+                                                "type": "Compose",
+                                                "inputs": "@union(body('Active_ResourceParentSeqs'), body('RefAppUserResourceGroup'))",
+                                                "runAfter": {
+                                                    "RefAppUserResourceGroup": [
+                                                        "SUCCEEDED"
+                                                    ]
+                                                }
+                                            },
+                                            "RefAppUserResourceGroups_to_delete": {
+                                                "type": "Query",
+                                                "inputs": {
+                                                    "from": "@outputs('Union_ResourceParentSeqs_and_RefAppUserResourceGroup')",
+                                                    "where": "@and(\r\n  contains(\r\n    body('RefAppUserResourceGroup'), \r\n    item()\r\n  ), \r\n  not(\r\n    contains(\r\n      body('Active_ResourceParentSeqs'), \r\n      item()\r\n    )\r\n  )\r\n)"
+                                                },
+                                                "runAfter": {
+                                                    "Union_ResourceParentSeqs_and_RefAppUserResourceGroup": [
+                                                        "SUCCEEDED"
+                                                    ]
+                                                }
+                                            },
+                                            "RefAppUserResourceGroups_to_insert": {
+                                                "type": "Query",
+                                                "inputs": {
+                                                    "from": "@outputs('Union_ResourceParentSeqs_and_RefAppUserResourceGroup')",
+                                                    "where": "@and(\r\n  contains(\r\n    body('Active_ResourceParentSeqs'), \r\n    item()\r\n  ),\r\n  not(\r\n    contains(\r\n      body('RefAppUserResourceGroup'), \r\n      item()\r\n    )\r\n  )\r\n)"
+                                                },
+                                                "runAfter": {
+                                                    "Union_ResourceParentSeqs_and_RefAppUserResourceGroup": [
+                                                        "SUCCEEDED"
+                                                    ]
+                                                }
+                                            },
+                                            "Active_ResourceParentSeqs": {
+                                                "type": "Query",
+                                                "inputs": {
+                                                    "from": "@outputs('Union_ResourceParentSeqs_and_RefResourceGroup')",
+                                                    "where": "@and(\r\n  contains(\r\n    body('ResourceParentSeqs'), \r\n    item()\r\n  ),\r\n  contains(\r\n    body('RefResourceGroup'), \r\n    item()\r\n  )\r\n)"
+                                                },
+                                                "runAfter": {
+                                                    "Union_ResourceParentSeqs_and_RefResourceGroup": [
+                                                        "SUCCEEDED"
+                                                    ]
+                                                }
+                                            },
+                                            "Union_ResourceParentSeqs_and_RefResourceGroup": {
+                                                "type": "Compose",
+                                                "inputs": "@union(body('RefResourceGroup'), body('ResourceParentSeqs'))",
+                                                "runAfter": {
+                                                    "ResourceParentSeqs": [
+                                                        "SUCCEEDED"
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "Dataverse_actions_2": {
+                                        "type": "Scope",
+                                        "actions": {
+                                            "For_each_RefAppUserResourceGroup_to_delete": {
+                                                "type": "Foreach",
+                                                "foreach": "@body('RefAppUserResourceGroups_to_delete')",
+                                                "actions": {
+                                                    "Delete_RefAppUserResourceGroup": {
+                                                        "type": "Http",
+                                                        "inputs": {
+                                                            "method": "DELETE",
+                                                            "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_refappuserresourcegroups(', body('Get_RefAppUserResourceGroup_GUID_for_delete')?[0]?['kict_refappuserresourcegroupid'], ')')}",
+                                                            "headers": {
+                                                                "Accept": "application/json"
+                                                            },
+                                                            "authentication": {
+                                                                "type": "ManagedServiceIdentity",
+                                                                "audience": "@{parameters('DataverseOrganization')}"
+                                                            }
+                                                        },
+                                                        "runAfter": {
+                                                            "Get_RefAppUserResourceGroup_GUID_for_delete": [
+                                                                "Succeeded"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "Get_RefAppUserResourceGroup_GUID_for_delete": {
+                                                        "type": "Query",
+                                                        "inputs": {
+                                                            "from": "@body('List_RefAppUserResourceGroup')?['value']",
+                                                            "where": "@equals(item()?['kict_companyresourceseqresourcegroupseq'],concat(\r\n  items('For_each_AppUser')?['kict_company'],\r\n\t'-',\r\n\tstring(items('For_each_AppUser')?['kict_resourceseq']),\r\n\t'-',\r\n\titems('For_each_RefAppUserResourceGroup_to_delete')\r\n))"
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            "Condition": {
+                                                "type": "If",
+                                                "expression": {
+                                                    "and": [
+                                                        {
+                                                            "greater": [
+                                                                "@length(body('RefAppUserResourceGroups_to_insert'))",
+                                                                0
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "actions": {
+                                                    "For_each_RefAppUserResourceGroups_to_insert": {
+                                                        "type": "Foreach",
+                                                        "foreach": "@body('RefAppUserResourceGroups_to_insert')",
+                                                        "actions": {
+                                                            "Add_RefAppUserResourceGroup": {
+                                                                "type": "Http",
+                                                                "inputs": {
+                                                                    "method": "POST",
+                                                                    "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_refappuserresourcegroups')}",
+                                                                    "headers": {
+                                                                        "Accept": "application/json",
+                                                                        "Prefer": "return=representation,odata.include-annotations=*"
+                                                                    },
+                                                                    "body": {
+                                                                        "kict_AppUser@odata.bind": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_appusers(', items('For_each_AppUser')?['kict_appuserid'], ')')}",
+                                                                        "kict_company": "@body('Parse_RefAppUserResourceGroup_for_insert')?['Company']",
+                                                                        "kict_companyresourceseqresourcegroupseq": "@{body('Parse_RefAppUserResourceGroup_for_insert')?['Company']}-@{body('Parse_RefAppUserResourceGroup_for_insert')?['ResourceSeq']}-@{items('For_each_RefAppUserResourceGroups_to_insert')}",
+                                                                        "kict_RefResourceGroup@odata.bind": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_refresourcegroups(', body('Get_RefResourceGroup_GUID_for_insert')?[0]?['kict_refresourcegroupid'], ')')}",
+                                                                        "kict_resourceparentseq": "@items('For_each_RefAppUserResourceGroups_to_insert')",
+                                                                        "kict_resourceseq": "@body('Parse_RefAppUserResourceGroup_for_insert')?['ResourceSeq']",
+                                                                        "kict_site": "@body('Parse_RefAppUserResourceGroup_for_insert')?['Site']"
+                                                                    },
+                                                                    "authentication": {
+                                                                        "type": "ManagedServiceIdentity",
+                                                                        "audience": "@{parameters('DataverseOrganization')}"
+                                                                    }
+                                                                },
+                                                                "runAfter": {
+                                                                    "Parse_RefAppUserResourceGroup_for_insert": [
+                                                                        "Succeeded"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "Get_GUID_from_related_tables": {
+                                                                "type": "Scope",
+                                                                "actions": {
+                                                                    "Get_RefResourceGroup_GUID_for_insert": {
+                                                                        "type": "Query",
+                                                                        "inputs": {
+                                                                            "from": "@body('List_RefResourceGroup')?['value']",
+                                                                            "where": "@equals(item()?['kict_resourceseq'],string(items('For_each_RefAppUserResourceGroups_to_insert')))"
+                                                                        }
+                                                                    }
+                                                                }
+                                                            },
+                                                            "RefAppUserResourceGroup_for_insert": {
+                                                                "type": "Compose",
+                                                                "inputs": {
+                                                                    "Company": "@{items('For_each_AppUser')?['kict_company']}",
+                                                                    "ResourceSeq": "@items('For_each_AppUser')?['kict_resourceseq']",
+                                                                    "ResourceParentSeq": "@{items('For_each_RefAppUserResourceGroups_to_insert')}",
+                                                                    "Site": "@{if(contains(body('Parse_Resource')?['Site'], 'DS'), 'DS', null)}"
+                                                                },
+                                                                "runAfter": {
+                                                                    "Get_GUID_from_related_tables": [
+                                                                        "SUCCEEDED"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "Parse_RefAppUserResourceGroup_for_insert": {
+                                                                "type": "ParseJson",
+                                                                "inputs": {
+                                                                    "content": "@outputs('RefAppUserResourceGroup_for_insert')",
+                                                                    "schema": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "Company": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "ResourceSeq": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "ResourceParentSeq": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "Site": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                },
+                                                                "runAfter": {
+                                                                    "RefAppUserResourceGroup_for_insert": [
+                                                                        "SUCCEEDED"
+                                                                    ]
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                "else": {
+                                                    "actions": {}
+                                                }
+                                            }
+                                        },
+                                        "runAfter": {
+                                            "Get_data_real": [
+                                                "SUCCEEDED"
+                                            ]
+                                        }
+                                    }
+                                },
+                                "runAfter": {
+                                    "RefResourceGroup": [
+                                        "SUCCEEDED"
+                                    ]
+                                }
+                            },
+                            "List_RefResourceGroup": {
+                                "type": "Http",
+                                "inputs": {
+                                    "method": "GET",
+                                    "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_refresourcegroups?$select=kict_refresourcegroupid,kict_resourceseq')}",
+                                    "headers": {
+                                        "Accept": "application/json;odata.metadata=full",
+                                        "Prefer": "odata.include-annotations=*"
+                                    },
+                                    "authentication": {
+                                        "type": "ManagedServiceIdentity",
+                                        "audience": "@{parameters('DataverseOrganization')}"
+                                    }
+                                },
+                                "runAfter": {
+                                    "List_AppUsers": [
+                                        "Succeeded"
+                                    ]
+                                }
+                            },
+                            "List_AppUsers": {
+                                "type": "Http",
+                                "inputs": {
+                                    "method": "GET",
+                                    "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_appusers?$select=kict_appuserid,kict_company,kict_resourceseq')}",
+                                    "headers": {
+                                        "Accept": "application/json;odata.metadata=full",
+                                        "Prefer": "odata.include-annotations=*"
+                                    },
+                                    "authentication": {
+                                        "type": "ManagedServiceIdentity",
+                                        "audience": "@{parameters('DataverseOrganization')}"
+                                    }
+                                }
+                            },
+                            "RefResourceGroup": {
+                                "type": "Select",
+                                "inputs": {
+                                    "from": "@body('List_RefResourceGroup')?['value']",
+                                    "select": "@int(item()?['kict_resourceseq'])"
+                                },
+                                "runAfter": {
+                                    "List_RefResourceGroup": [
+                                        "SUCCEEDED"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "runAfter": {}
+            }
+        },
+        "contentVersion": "1.0.0.0",
+        "outputs": {},
+        "triggers": {
+            "Recurrence": {
+                "type": "Recurrence",
+                "recurrence": {
+                    "interval": 2,
+                    "frequency": "Hour",
+                    "startTime": "2025-10-10T18:30:00Z",
+                    "timeZone": "W. Europe Standard Time"
+                }
+            }
+        }
+    },
+    "kind": "Stateful"
+}

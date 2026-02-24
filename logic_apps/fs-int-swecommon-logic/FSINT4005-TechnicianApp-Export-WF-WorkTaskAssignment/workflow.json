@@ -1,0 +1,252 @@
+{
+    "definition": {
+        "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+        "actions": {
+            "WorkTaskAssignment_table": {
+                "type": "Scope",
+                "actions": {
+                    "Get_GUID_by_key": {
+                        "type": "Http",
+                      "inputs": {
+                        "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_worktaskassignments?$select=kict_worktaskassignmentid&$filter=kict_taskseq_executioninstanceseq eq ', '''',triggerBody()?['WorkTaskAssignment']?['TaskSeq'], '-', triggerBody()?['WorkTaskAssignment']?['ExecutionInstanceSeq'], '''')}",
+                        "method": "GET",
+                        "headers": {
+                          "Accept": "application/json;odata.metadata=full",
+                          "Prefer": "odata.include-annotations=*"
+                        },
+                        "authentication": {
+                          "type": "ManagedServiceIdentity",
+                          "audience": "@{parameters('DataverseOrganization')}"
+                        }
+                      }
+                    },
+                    "Work_Task_Assignment_not_exists": {
+                        "type": "If",
+                        "expression": {
+                            "and": [
+                                {
+                                    "equals": [
+                                        "@length(body('Get_GUID_by_key')?['value'])",
+                                        0
+                                    ]
+                                }
+                            ]
+                        },
+                        "actions": {
+                            "List_WorkTask": {
+                                "type": "Http",
+                                "inputs": {
+                                    "method": "GET",
+                                    "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_worktasks?$select=kict_worktaskid&$filter=kict_taskseq eq ''', triggerBody()?['WorkTaskAssignment']?['TaskSeq'], '''')}",
+                                    "headers": {
+                                        "Accept": "application/json;odata.metadata=full",
+                                        "Prefer": "odata.include-annotations=*"
+                                    },
+                                    "authentication": {
+                                        "type": "ManagedServiceIdentity",
+                                        "audience": "@{parameters('DataverseOrganization')}"
+                                    },
+                                    "retryPolicy": {
+                                        "type": "fixed",
+                                        "count": 3,
+                                        "interval": "PT10S"
+                                    }
+                                }
+                            },
+                            "Add_a_new_row": {
+                                "type": "Http",
+                                "inputs": {
+                                    "method": "POST",
+                                    "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_worktaskassignments')}",
+                                    "headers": {
+                                        "Accept": "application/json",
+                                        "Prefer": "return=representation,odata.include-annotations=*"
+                                    },
+                                    "body": {
+                                        "kict_executioninstanceseq": "@triggerBody()?['WorkTaskAssignment']?['ExecutionInstanceSeq']",
+                                        "kict_taskseq": "@triggerBody()?['WorkTaskAssignment']?['TaskSeq']",
+                                        "kict_taskseq_executioninstanceseq": "@{triggerBody()?['WorkTaskAssignment']?['TaskSeq']}-@{triggerBody()?['WorkTaskAssignment']?['ExecutionInstanceSeq']}",
+                                        "kict_allocatedfinish": "@if(equals(triggerBody()?['WorkTaskAssignment']?['AllocatedFinish'], null), null, triggerBody()?['WorkTaskAssignment']?['AllocatedFinish'])",
+                                        "kict_allocatedstart": "@if(equals(triggerBody()?['WorkTaskAssignment']?['AllocatedStart'], null), null, triggerBody()?['WorkTaskAssignment']?['AllocatedStart'])",
+                                        "kict_assignmentfinish": "@if(equals(triggerBody()?['WorkTaskAssignment']?['AssignmentFinish'], null), null, triggerBody()?['WorkTaskAssignment']?['AssignmentFinish'])",
+                                        "kict_assignmentstart": "@if(equals(triggerBody()?['WorkTaskAssignment']?['AssignmentStart'], null), null, triggerBody()?['WorkTaskAssignment']?['AssignmentStart'])",
+                                        "kict_cancelcause": "@{triggerBody()?['WorkTaskAssignment']?['CancelCause']}",
+                                        "kict_incompletioncause": "@{triggerBody()?['WorkTaskAssignment']?['IncompletionCause']}",
+                                        "kict_objstate": "@{triggerBody()?['WorkTaskAssignment']?['Objstate']}",
+                                        "kict_resourceid": "@{triggerBody()?['WorkTaskAssignment']?['ResourceId']}",
+                                        "kict_workfinish": "@if(equals(triggerBody()?['WorkTaskAssignment']?['WorkFinish'], null), null, triggerBody()?['WorkTaskAssignment']?['WorkFinish'])",
+                                        "kict_workstart": "@if(equals(triggerBody()?['WorkTaskAssignment']?['WorkStart'], null), null, triggerBody()?['WorkTaskAssignment']?['WorkStart'])",
+                                        "kict_WorkTask@odata.bind": "@{if(equals(body('List_WorkTask')?['value']?[0]?['kict_worktaskid'], null), null, concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_worktasks(', body('List_WorkTask')?['value']?[0]?['kict_worktaskid'], ')'))}"
+                                    },
+                                    "authentication": {
+                                        "type": "ManagedServiceIdentity",
+                                        "audience": "@{parameters('DataverseOrganization')}"
+                                    },
+                                    "retryPolicy": {
+                                        "type": "fixed",
+                                        "count": 3,
+                                        "interval": "PT10S"
+                                    }
+                                },
+                                "runAfter": {
+                                    "List_WorkTask": [
+                                        "Succeeded"
+                                    ]
+                                }
+                            }
+                        },
+                        "else": {
+                            "actions": {
+                                "Update_a_row": {
+                                    "type": "Http",
+                                    "inputs": {
+                                        "method": "PATCH",
+                                        "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_worktaskassignments(', body('Get_GUID_by_key')?['value'][0]?['kict_worktaskassignmentid'], ')')}",
+                                        "headers": {
+                                            "Accept": "application/json;odata.metadata=full",
+                                            "Prefer": "return=representation,odata.include-annotations=*"
+                                        },
+                                        "body": {
+                                            "kict_executioninstanceseq": "@triggerBody()?['WorkTaskAssignment']?['ExecutionInstanceSeq']",
+                                            "kict_taskseq": "@triggerBody()?['WorkTaskAssignment']?['TaskSeq']",
+                                            "kict_taskseq_executioninstanceseq": "@{triggerBody()?['WorkTaskAssignment']?['TaskSeq']}-@{triggerBody()?['WorkTaskAssignment']?['ExecutionInstanceSeq']}",
+                                            "kict_allocatedfinish": "@if(equals(triggerBody()?['WorkTaskAssignment']?['AllocatedFinish'], null), null, triggerBody()?['WorkTaskAssignment']?['AllocatedFinish'])",
+                                            "kict_allocatedstart": "@if(equals(triggerBody()?['WorkTaskAssignment']?['AllocatedStart'], null), null, triggerBody()?['WorkTaskAssignment']?['AllocatedStart'])",
+                                            "kict_assignmentfinish": "@if(equals(triggerBody()?['WorkTaskAssignment']?['AssignmentFinished'], null), null, triggerBody()?['WorkTaskAssignment']?['AssignmentFinish'])",
+                                            "kict_assignmentstart": "@if(equals(triggerBody()?['WorkTaskAssignment']?['AssignmentStart'], null), null, triggerBody()?['WorkTaskAssignment']?['AssignmentStart'])",
+                                            "kict_cancelcause": "@{triggerBody()?['WorkTaskAssignment']?['CancelCause']}",
+                                            "kict_incompletioncause": "@{triggerBody()?['WorkTaskAssignment']?['IncompletionCause']}",
+                                            "kict_objstate": "@{triggerBody()?['WorkTaskAssignment']?['Objstate']}",
+                                            "kict_resourceid": "@{triggerBody()?['WorkTaskAssignment']?['ResourceId']}",
+                                            "kict_workfinish": "@if(equals(triggerBody()?['WorkTaskAssignment']?['WorkFinish'], null), null, triggerBody()?['WorkTaskAssignment']?['WorkFinish'])",
+                                            "kict_workstart": "@if(equals(triggerBody()?['WorkTaskAssignment']?['WorkStart'], null), null, triggerBody()?['WorkTaskAssignment']?['WorkStart'])"
+                                        },
+                                        "authentication": {
+                                            "type": "ManagedServiceIdentity",
+                                            "audience": "@{parameters('DataverseOrganization')}"
+                                        },
+                                        "retryPolicy": {
+                                            "type": "fixed",
+                                            "count": 3,
+                                            "interval": "PT10S"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "runAfter": {
+                            "Get_GUID_by_key": [
+                                "Succeeded"
+                            ]
+                        }
+                    },
+                    "Succeeded": {
+                        "type": "Terminate",
+                        "inputs": {
+                            "runStatus": "Succeeded"
+                        },
+                        "runAfter": {
+                            "Work_Task_Assignment_not_exists": [
+                                "SUCCEEDED"
+                            ]
+                        }
+                    }
+                },
+                "runAfter": {}
+            },
+            "Failed": {
+                "type": "Terminate",
+                "inputs": {
+                    "runStatus": "Failed",
+                    "runError": {
+                        "code": "{\n  \"error\": \"Internal Server Error\",\n  \"taskSeq\": \"@{triggerBody()?['WorkTaskAssignment']?['TaskSeq']}\",\n  \"executionInstanceSeq\": \"@{triggerBody()?['WorkTaskAssignment']?['ExecutionInstanceSeq']}\",\n  \"runId\": \"@{workflow().run.name}\"\n}",
+                        "message": "{\n  \"error\": \"Internal Server Error\",\n  \"taskSeq\": \"@{triggerBody()?['WorkTaskAssignment']?['TaskSeq']}\",\n  \"executionInstanceSeq\": \"@{triggerBody()?['WorkTaskAssignment']?['ExecutionInstanceSeq']}\",\n  \"runId\": \"@{workflow().run.name}\"\n}"
+                    }
+                },
+                "runAfter": {
+                    "WorkTaskAssignment_table": [
+                        "TIMEDOUT",
+                        "SKIPPED",
+                        "FAILED"
+                    ]
+                }
+            }
+        },
+        "contentVersion": "1.0.0.0",
+        "outputs": {},
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Http",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "WorkTaskAssignment": {
+                  "type": "object",
+                  "properties": {
+                    "TaskSeq": {
+                      "type": "string"
+                    },
+                    "ExecutionInstanceSeq": {
+                      "type": "string"
+                    },
+                    "AssignmentStart": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "AssignmentFinish": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "AllocatedStart": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "AllocatedFinish": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "CancelCause": {
+                      "type": "string"
+                    },
+                    "IncompletionCause": {
+                      "type": "string"
+                    },
+                    "WorkStart": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "WorkFinish": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "ActualWorkedHours": {
+                      "type": "number"
+                    },
+                    "ResourceId": {
+                      "type": "string"
+                    },
+                    "Objstate": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "TaskSeq",
+                    "ExecutionInstanceSeq"
+                  ]
+                }
+              }
+            }
+          },
+          "runtimeConfiguration": {
+            "concurrency": {
+              "runs": 10,
+              "maximumWaitingRuns": 10
+            }
+          }
+        }
+      }
+    },
+    "kind": "Stateful"
+}

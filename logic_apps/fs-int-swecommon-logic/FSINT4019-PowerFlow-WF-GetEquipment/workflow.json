@@ -1,0 +1,82 @@
+{
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "contentVersion": "1.0.0.0",
+    "triggers": {
+      "manual": {
+        "type": "Request",
+        "kind": "Http",
+        "inputs": {
+          "method": "GET",
+          "relativePath": "/{Contract}/{MchCode}"
+        }
+      }
+    },
+    "actions": {
+      "Initialize_variables": {
+        "runAfter": {},
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "IfsBaseUrl",
+              "type": "string",
+              "value": "@parameters('IFSBaseUri')"
+            }
+          ]
+        }
+      },
+      "EquipmentFunctional": {
+        "actions": {
+          "Get_Equipment_Functional": {
+            "type": "Http",
+            "inputs": {
+              "uri": "@{variables('IfsBaseUrl')}FunctionalObjectHandling.svc/EquipmentFunctionalSet(MchCode='@{triggerOutputs()?['relativePathParameters']?['MchCode']}',Contract='@{triggerOutputs()?['relativePathParameters']?['Contract']}')?$select=Contract,MchCode,MchName",
+              "method": "GET",
+              "headers": {
+                "Authorization": "@parameters('IFSBasicAuthKey')"
+              }
+            },
+            "runtimeConfiguration": {
+              "contentTransfer": {
+                "transferMode": "Chunked"
+              }
+            }
+          }
+        },
+        "runAfter": {
+          "Initialize_variables": [
+            "Succeeded"
+          ]
+        },
+        "type": "Scope"
+      },
+      "Response": {
+        "runAfter": {
+          "EquipmentFunctional": [
+            "Succeeded"
+          ]
+        },
+        "type": "Response",
+        "kind": "Http",
+        "inputs": {
+          "statusCode": "@outputs('Get_Equipment_Functional')?['statusCode']",
+          "body": "@body('Get_Equipment_Functional')"
+        }
+      }
+    },
+    "outputs": {},
+    "parameters": {
+      "$connections": {
+        "type": "Object",
+        "defaultValue": {}
+      }
+    }
+  },
+  "parameters": {
+    "$connections": {
+      "type": "Object",
+      "value": {}
+    }
+  }
+}

@@ -1,0 +1,163 @@
+{
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "contentVersion": "1.0.0.0",
+    "triggers": {
+      "manual": {
+        "type": "Request",
+        "kind": "Http",
+        "inputs": {
+          "method": "GET",
+          "relativePath": "/{GroupId}"
+        }
+      }
+    },
+    "actions": {
+      "Initialize_variables": {
+        "runAfter": {},
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "IfsBaseUrl",
+              "type": "string",
+              "value": "@parameters('IFSBaseUri')"
+            }
+          ]
+        }
+      },
+      "EquipmentObjectGroup": {
+        "actions": {
+          "Get_EquipmentObjectGroup": {
+            "type": "Http",
+            "inputs": {
+              "uri": "@{variables('IfsBaseUrl')}EquipmentObjectGroupHandling.svc/EquipmentObjGroupSet(GroupId='@{triggerOutputs()?['relativePathParameters']?['GroupId']}')",
+              "method": "GET",
+              "headers": {
+                "Authorization": "@parameters('IFSBasicAuthKey')"
+              },
+              "retryPolicy": {
+                "type": "none"
+              }
+            },
+            "runtimeConfiguration": {
+              "contentTransfer": {
+                "transferMode": "Chunked"
+              }
+            }
+          }
+        },
+        "runAfter": {
+          "Initialize_variables": [
+            "Succeeded"
+          ]
+        },
+        "type": "Scope"
+      },
+      "Condition": {
+        "actions": {
+          "Response_200": {
+            "type": "Response",
+            "kind": "Http",
+            "inputs": {
+              "statusCode": "@outputs('Get_EquipmentObjectGroup')?['statusCode']",
+              "body": "@body('Get_EquipmentObjectGroup')"
+            }
+          }
+        },
+        "runAfter": {
+          "EquipmentObjectGroup": [
+            "Succeeded",
+            "TimedOut",
+            "Skipped",
+            "Failed"
+          ]
+        },
+        "else": {
+          "actions": {
+            "Condition_1": {
+              "actions": {
+                "Response_404": {
+                  "type": "Response",
+                  "kind": "Http",
+                  "inputs": {
+                    "statusCode": 404,
+                    "body": {
+                      "error": {
+                        "code": "Not found",
+                        "message": "An internal server error occurred. Contact administrator."
+                      }
+                    },
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {},
+              "else": {
+                "actions": {
+                  "Terminate": {
+                    "type": "Terminate",
+                    "inputs": {
+                      "runStatus": "Failed",
+                      "runError": {
+                        "code": "500",
+                        "message": "Internal server Error!"
+                      }
+                    }
+                  }
+                }
+              },
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@outputs('Get_EquipmentObjectGroup')?['statusCode']",
+                      404
+                    ]
+                  }
+                ]
+              },
+              "type": "If"
+            }
+          }
+        },
+        "expression": {
+          "and": [
+            {
+              "equals": [
+                "@actions('EquipmentObjectGroup')?['status']",
+                "Succeeded"
+              ]
+            }
+          ]
+        },
+        "type": "If"
+      }
+    },
+    "outputs": {},
+    "parameters": {
+      "$connections": {
+        "type": "Object",
+        "defaultValue": {}
+      }
+    }
+  },
+  "parameters": {
+    "$connections": {
+      "type": "Object",
+      "value": {}
+    }
+  }
+}

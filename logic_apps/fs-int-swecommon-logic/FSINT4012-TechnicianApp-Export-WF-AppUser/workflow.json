@@ -1,0 +1,974 @@
+{
+    "definition": {
+        "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+        "actions": {
+            "Get_data": {
+                "type": "Scope",
+                "actions": {
+                    "Get_EmpEmployedTimeRows": {
+                        "type": "Http",
+                      "inputs": {
+                        "uri": "@{parameters('IfsTechAppWebApiUri')}/PersonnelFile/EmpEmployedTimeRow",
+                        "method": "GET",
+                        "headers": {
+                          "x-api-key": "@parameters('IFSAPIKey')"
+                        },
+                        "queries": {
+                          "filter": "CompanyId eq '10' and DateOfEmployment le @{formatDateTime(utcNow(), 'yyyy-MM-dd')} and DateOfLeaving ge @{formatDateTime(utcNow(), 'yyyy-MM-dd')} and EmployeeStatus eq 'Anst'"
+                        }
+                      },
+                        "runtimeConfiguration": {
+                            "contentTransfer": {
+                                "transferMode": "Chunked"
+                            }
+                        }
+                    },
+                    "Parse_EmpEmployedTimeRows": {
+                        "type": "ParseJson",
+                        "inputs": {
+                            "content": "@body('Get_EmpEmployedTimeRows')",
+                            "schema": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "CompanyId": {
+                                            "type": "string"
+                                        },
+                                        "EmpNo": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "CompanyId",
+                                        "EmpNo"
+                                    ]
+                                }
+                            }
+                        },
+                        "runAfter": {
+                            "Get_EmpEmployedTimeRows": [
+                                "SUCCEEDED"
+                            ]
+                        }
+                    },
+                    "List_AppUsers": {
+                        "type": "Http",
+                        "inputs": {
+                            "method": "GET",
+                            "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_appusers?$select=kict_companyidempno,kict_company,kict_empno,kict_personid,kict_employeename,kict_resourceseq,kict_resourceid,kict_userid,kict_orgcode,kict_costcenter,kict_poscode,kict_email,kict_phoneno,kict_supempno,kict_supname')}",
+                            "headers": {
+                                "Accept": "application/json;odata.metadata=full",
+                                "Prefer": "odata.include-annotations=*"
+                            },
+                            "authentication": {
+                                "type": "ManagedServiceIdentity",
+                                "audience": "@{parameters('DataverseOrganization')}"
+                            }
+                        },
+                        "runAfter": {
+                            "Parse_EmpEmployedTimeRows": [
+                                "Succeeded"
+                            ]
+                        }
+                    }
+                },
+                "runAfter": {}
+            },
+            "Compare_data": {
+                "type": "Scope",
+                "actions": {
+                    "EmpEmployedTimeRows": {
+                        "type": "Select",
+                        "inputs": {
+                            "from": "@body('Parse_EmpEmployedTimeRows')",
+                            "select": "@concat(item()?['CompanyId'], '-', item()?['EmpNo'])"
+                        }
+                    },
+                    "AppUsers": {
+                        "type": "Select",
+                        "inputs": {
+                            "from": "@body('List_AppUsers')?['value']",
+                            "select": "@item()?['kict_companyidempno']"
+                        },
+                        "runAfter": {
+                            "EmpEmployedTimeRows": [
+                                "SUCCEEDED"
+                            ]
+                        }
+                    },
+                    "Union_EmpEmployedTimeRows_and_AppUsers": {
+                        "type": "Compose",
+                        "inputs": "@union(\r\n  body('EmpEmployedTimeRows'), \r\n  body('AppUsers')\r\n  )",
+                        "runAfter": {
+                            "AppUsers": [
+                                "SUCCEEDED"
+                            ]
+                        }
+                    },
+                    "AppUsers_to_delete": {
+                        "type": "Query",
+                        "inputs": {
+                            "from": "@outputs('Union_EmpEmployedTimeRows_and_AppUsers')",
+                            "where": "@and(\r\n  contains(\r\n    body('AppUsers'), \r\n    item()\r\n  ), \r\n  not(\r\n    contains(\r\n      body('EmpEmployedTimeRows'), \r\n      item()\r\n    )\r\n  )\r\n)"
+                        },
+                        "runAfter": {
+                            "Union_EmpEmployedTimeRows_and_AppUsers": [
+                                "SUCCEEDED"
+                            ]
+                        }
+                    },
+                    "AppUsers_to_insert": {
+                        "type": "Query",
+                        "inputs": {
+                            "from": "@outputs('Union_EmpEmployedTimeRows_and_AppUsers')",
+                            "where": "@and(\r\n  contains(\r\n    body('EmpEmployedTimeRows'), \r\n    item()\r\n  ),\r\n  not(\r\n    contains(\r\n      body('AppUsers'), \r\n      item()\r\n    )\r\n  )\r\n)"
+                        },
+                        "runAfter": {
+                            "Union_EmpEmployedTimeRows_and_AppUsers": [
+                                "SUCCEEDED"
+                            ]
+                        }
+                    },
+                    "AppUsers_to_update": {
+                        "type": "Query",
+                        "inputs": {
+                            "from": "@outputs('Union_EmpEmployedTimeRows_and_AppUsers')",
+                            "where": "@and(\r\n  contains(\r\n    body('EmpEmployedTimeRows'), \r\n    item()\r\n  ), \r\n  contains(\r\n    body('AppUsers'), \r\n    item()\r\n  )\r\n)"
+                        },
+                        "runAfter": {
+                            "Union_EmpEmployedTimeRows_and_AppUsers": [
+                                "SUCCEEDED"
+                            ]
+                        }
+                    }
+                },
+                "runAfter": {
+                    "Get_data": [
+                        "SUCCEEDED"
+                    ]
+                }
+            },
+            "AppUser_actions": {
+                "type": "Scope",
+                "actions": {
+                    "For_each_AppUser_to_delete": {
+                        "type": "foreach",
+                        "foreach": "@outputs('AppUsers_to_delete')['body']",
+                        "actions": {
+                            "Get_AppUser_GUID_for_delete": {
+                                "type": "Query",
+                                "inputs": {
+                                    "from": "@body('List_AppUsers')?['value']",
+                                    "where": "@equals(item()?['kict_companyidempno'],items('For_each_AppUser_to_delete'))"
+                                }
+                            },
+                            "Delete_an_AppUser": {
+                                "type": "Http",
+                                "inputs": {
+                                    "method": "DELETE",
+                                    "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_appusers(', body('Get_AppUser_GUID_for_delete')?[0]?['kict_appuserid'], ')')}",
+                                    "headers": {
+                                        "Accept": "application/json"
+                                    },
+                                    "authentication": {
+                                        "type": "ManagedServiceIdentity",
+                                        "audience": "@{parameters('DataverseOrganization')}"
+                                    }
+                                },
+                                "runAfter": {
+                                    "Get_AppUser_GUID_for_delete": [
+                                        "Succeeded"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "For_each_AppUser_to_insert": {
+                        "type": "Foreach",
+                        "foreach": "@body('AppUsers_to_insert')",
+                        "actions": {
+                            "Get_CompanyPerson_for_insert": {
+                                "type": "Http",
+                              "inputs": {
+                                "uri": "@{parameters('IfsTechAppWebApiUri')}/PersonnelFile/CompanyPerson/@{split(item(), '-')[0]}/@{split(item(), '-')[1]}",
+                                "method": "GET",
+                                "headers": {
+                                  "x-api-key": "@parameters('IFSAPIKey')"
+                                }
+                              },
+                                "runtimeConfiguration": {
+                                    "contentTransfer": {
+                                        "transferMode": "Chunked"
+                                    }
+                                }
+                            },
+                            "Parse_CompanyPerson_for_insert": {
+                                "type": "ParseJson",
+                                "inputs": {
+                                    "content": "@body('Get_CompanyPerson_for_insert')",
+                                    "schema": {
+                                        "type": "object",
+                                        "properties": {
+                                            "CompanyId": {
+                                                "type": "string"
+                                            },
+                                            "EmpNo": {
+                                                "type": "string"
+                                            },
+                                            "PersonId": {
+                                                "type": "string"
+                                            },
+                                            "EmployeeName": {
+                                                "type": "string"
+                                            },
+                                            "OrgCode": {
+                                                "type": "string"
+                                            },
+                                            "PosCode": {
+                                                "type": "string"
+                                            },
+                                            "Supervisor": {
+                                                "type": "string"
+                                            }
+                                        }
+                                    }
+                                },
+                                "runAfter": {
+                                    "Get_CompanyPerson_for_insert": [
+                                        "SUCCEEDED"
+                                    ]
+                                }
+                            },
+                            "Orchestrate_CompanyPerson_data_for_insert": {
+                                "type": "Scope",
+                                "actions": {
+                                    "Get_ResourcePerson_for_insert": {
+                                        "type": "Http",
+                                      "inputs": {
+                                        "uri": "@{parameters('IfsTechAppWebApiUri')}/ResourceDetails/ResourcePerson/@{body('Parse_CompanyPerson_for_insert')?['PersonId']}",
+                                        "method": "GET",
+                                        "headers": {
+                                          "accept": "application/json",
+                                          "x-api-key": "@parameters('IFSAPIKey')"
+                                        }
+                                      },
+                                        "runtimeConfiguration": {
+                                            "contentTransfer": {
+                                                "transferMode": "Chunked"
+                                            }
+                                        }
+                                    },
+                                    "Parse_ResourcePerson_for_insert": {
+                                        "type": "ParseJson",
+                                        "inputs": {
+                                            "content": "@body('Get_ResourcePerson_for_insert')",
+                                            "schema": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "ResourceSeq": {
+                                                        "type": "integer"
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "runAfter": {
+                                            "Get_ResourcePerson_for_insert": [
+                                                "SUCCEEDED"
+                                            ]
+                                        }
+                                    },
+                                    "Get_Resource_for_insert": {
+                                        "type": "Http",
+                                      "inputs": {
+                                        "uri": "@{parameters('IfsTechAppWebApiUri')}/ResourceDetails/Resource/@{body('Parse_ResourcePerson_for_insert')?['ResourceSeq']}/ResourceIdRef",
+                                        "method": "GET",
+                                        "headers": {
+                                          "accept": "application/json",
+                                          "x-api-key": "@parameters('IFSAPIKey')"
+                                        }
+                                      },
+                                        "runAfter": {
+                                            "Parse_ResourcePerson_for_insert": [
+                                                "SUCCEEDED"
+                                            ]
+                                        },
+                                        "runtimeConfiguration": {
+                                            "contentTransfer": {
+                                                "transferMode": "Chunked"
+                                            }
+                                        }
+                                    },
+                                    "Get_PersonInfo_for_insert": {
+                                        "type": "Http",
+                                      "inputs": {
+                                        "uri": "@{parameters('IfsTechAppWebApiUri')}/Person/PersonInfo/@{body('Parse_CompanyPerson_for_insert')?['PersonId']}",
+                                        "method": "GET",
+                                        "headers": {
+                                          "accept": "application/json",
+                                          "x-api-key": "@parameters('IFSAPIKey')"
+                                        }
+                                      },
+                                        "runtimeConfiguration": {
+                                            "contentTransfer": {
+                                                "transferMode": "Chunked"
+                                            }
+                                        }
+                                    },
+                                    "Parse_PersonInfo_for_insert": {
+                                        "type": "ParseJson",
+                                        "inputs": {
+                                            "content": "@body('Get_PersonInfo_for_insert')",
+                                            "schema": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "UserId": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "runAfter": {
+                                            "Get_PersonInfo_for_insert": [
+                                                "SUCCEEDED"
+                                            ]
+                                        }
+                                    },
+                                    "Get_PrivateContactInfo_for_insert": {
+                                        "type": "Http",
+                                      "inputs": {
+                                        "uri": "@{parameters('IfsTechAppWebApiUri')}/PersonnelFile/PrivateContactInfo",
+                                        "method": "GET",
+                                        "headers": {
+                                          "accept": "application/json",
+                                          "x-api-key": "@parameters('IFSAPIKey')"
+                                        },
+                                        "queries": {
+                                          "filter": "PersonId eq '@{body('Parse_CompanyPerson_for_insert')?['PersonId']}' and AddressId eq 'ARBETE'"
+                                        }
+                                      },
+                                        "runtimeConfiguration": {
+                                            "contentTransfer": {
+                                                "transferMode": "Chunked"
+                                            }
+                                        }
+                                    },
+                                    "Parse_PrivateContactInfo_for_insert": {
+                                        "type": "ParseJson",
+                                        "inputs": {
+                                            "content": "@body('Get_PrivateContactInfo_for_insert')",
+                                            "schema": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "CommData": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "runAfter": {
+                                            "Get_PrivateContactInfo_for_insert": [
+                                                "SUCCEEDED"
+                                            ]
+                                        }
+                                    },
+                                    "Parse_Resource_for_insert": {
+                                        "type": "ParseJson",
+                                        "inputs": {
+                                            "content": "@body('Get_Resource_for_insert')",
+                                            "schema": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "ResourceId": {
+                                                        "type": "string"
+                                                    },
+                                                    "Site": {
+                                                        "type": "string"
+                                                    },
+                                                    "ResourceParentSeqsText": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "runAfter": {
+                                            "Get_Resource_for_insert": [
+                                                "SUCCEEDED"
+                                            ]
+                                        }
+                                    }
+                                },
+                                "runAfter": {
+                                    "Parse_CompanyPerson_for_insert": [
+                                        "SUCCEEDED"
+                                    ]
+                                }
+                            },
+                            "Compose_IFS_AppUser_for_insert": {
+                                "type": "Compose",
+                                "inputs": {
+                                    "Company": "@{body('Parse_CompanyPerson_for_insert')?['CompanyId']}",
+                                    "EmpNo": "@{body('Parse_CompanyPerson_for_insert')?['EmpNo']}",
+                                    "PersonId": "@{body('Parse_CompanyPerson_for_insert')?['PersonId']}",
+                                    "EmployeeName": "@{body('Parse_CompanyPerson_for_insert')?['EmployeeName']}",
+                                    "ResourceSeq": "@body('Parse_ResourcePerson_for_insert')?['ResourceSeq']",
+                                    "ResourceId": "@{body('Parse_Resource_for_insert')?['ResourceId']}",
+                                    "UserId": "@{body('Parse_PersonInfo_for_insert')?['UserId']}",
+                                    "OrgCode": "@{body('Parse_CompanyPerson_for_insert')?['OrgCode']}",
+                                    "CostCenter": "@{if(\r\n  or(\r\n    equals(body('Parse_CompanyPerson_for_insert')?['OrgCode'], null),\r\n    equals(body('Parse_CompanyPerson_for_insert')?['OrgCode'], '')\r\n  ),\r\n  null,\r\n  split(body('Parse_CompanyPerson_for_insert')?['OrgCode'], '-')[0]\r\n)}",
+                                    "PosCode": "@{body('Parse_CompanyPerson_for_insert')?['PosCode']}",
+                                    "EMail": "@{\r\n  if(\r\n    empty(body('Parse_PrivateContactInfo_for_insert')),\r\n    null,\r\n    if(\r\n      or(\r\n        less(indexOf(body('Parse_PrivateContactInfo_for_insert')?[0]?['CommData'], '['), 0),\r\n        less(indexOf(body('Parse_PrivateContactInfo_for_insert')?[0]?['CommData'], ']'), 0)\r\n      ),\r\n      null,\r\n      substring(\r\n        body('Parse_PrivateContactInfo_for_insert')?[0]?['CommData'],\r\n        add(indexOf(body('Parse_PrivateContactInfo_for_insert')?[0]?['CommData'], '['), 1),\r\n        sub(indexOf(body('Parse_PrivateContactInfo_for_insert')?[0]?['CommData'], ']'), add(indexOf(body('Parse_PrivateContactInfo_for_insert')?[0]?['CommData'], '['), 1))\r\n      )\r\n    )\r\n  )\r\n}",
+                                    "PhoneNo": "@{\r\n  if(\r\n    empty(body('Parse_PrivateContactInfo_for_insert')),\r\n    null,\r\n    if(\r\n      contains(body('Parse_PrivateContactInfo_for_insert')?[0]?['CommData'], 'Mobile'),\r\n      trim(\r\n        first(\r\n          split(\r\n            last(\r\n              split(body('Parse_PrivateContactInfo_for_insert')?[0]?['CommData'], '| Mobile |')\r\n            ),\r\n            '|'\r\n          )\r\n        )\r\n      ),\r\n      null\r\n    )\r\n  )\r\n}",
+                                    "SupEmpNo": "@{if(\r\n    or(\r\n        equals(body('Parse_CompanyPerson_for_insert')?['Supervisor'], null),\r\n        equals(body('Parse_CompanyPerson_for_insert')?['Supervisor'], '')\r\n    ),\r\n    null,\r\n    split(\r\n        split(body('Parse_CompanyPerson_for_insert')?['Supervisor'], '^')[0],\r\n        ' - '\r\n    )[0]\r\n)}",
+                                    "SupName": "@{if(\r\n    or(\r\n        equals(body('Parse_CompanyPerson_for_insert')?['Supervisor'], null),\r\n        equals(body('Parse_CompanyPerson_for_insert')?['Supervisor'], '')\r\n    ),\r\n    null,\r\n    trim(\r\n        split(\r\n            split(body('Parse_CompanyPerson_for_insert')?['Supervisor'], '^')[0],\r\n            ' - '\r\n        )[1]\r\n    )\r\n)}"
+                                },
+                                "runAfter": {
+                                    "Orchestrate_CompanyPerson_data_for_insert": [
+                                        "SUCCEEDED"
+                                    ]
+                                }
+                            },
+                            "Parse_IFS_AppUser_for_insert": {
+                                "type": "ParseJson",
+                                "inputs": {
+                                    "content": "@outputs('Compose_IFS_AppUser_for_insert')",
+                                    "schema": {
+                                        "type": "object",
+                                        "properties": {
+                                            "Company": {
+                                                "type": "string"
+                                            },
+                                            "EmpNo": {
+                                                "type": "string"
+                                            },
+                                            "PersonId": {
+                                                "type": "string"
+                                            },
+                                            "EmployeeName": {
+                                                "type": "string"
+                                            },
+                                            "ResourceSeq": {
+                                                "type": "integer"
+                                            },
+                                            "ResourceId": {
+                                                "type": "string"
+                                            },
+                                            "UserId": {
+                                                "type": "string"
+                                            },
+                                            "OrgCode": {
+                                                "type": "string"
+                                            },
+                                            "CostCenter": {
+                                                "type": "string"
+                                            },
+                                            "PosCode": {
+                                                "type": "string"
+                                            },
+                                            "EMail": {
+                                                "type": "string"
+                                            },
+                                            "PhoneNo": {
+                                                "type": "string"
+                                            },
+                                            "SupEmpNo": {
+                                                "type": "string"
+                                            },
+                                            "SupName": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "required": [
+                                            "Company",
+                                            "EmpNo",
+                                            "EmployeeName",
+                                            "PersonId",
+                                            "ResourceId",
+                                            "UserId"
+                                        ]
+                                    }
+                                },
+                                "runAfter": {
+                                    "Compose_IFS_AppUser_for_insert": [
+                                        "SUCCEEDED"
+                                    ]
+                                }
+                            },
+                            "Add_an_AppUser": {
+                                "type": "Http",
+                                "inputs": {
+                                    "method": "POST",
+                                    "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_appusers')}",
+                                    "headers": {
+                                        "Accept": "application/json",
+                                        "Prefer": "return=representation,odata.include-annotations=*"
+                                    },
+                                    "body": {
+                                        "kict_company": "@body('Parse_IFS_AppUser_for_insert')?['Company']",
+                                        "kict_companyidempno": "@{body('Parse_IFS_AppUser_for_insert')?['Company']}-@{body('Parse_IFS_AppUser_for_insert')?['EmpNo']}",
+                                        "kict_employeename": "@body('Parse_IFS_AppUser_for_insert')?['EmployeeName']",
+                                        "kict_empno": "@body('Parse_IFS_AppUser_for_insert')?['EmpNo']",
+                                        "kict_personid": "@body('Parse_IFS_AppUser_for_insert')?['PersonId']",
+                                        "kict_resourceid": "@body('Parse_IFS_AppUser_for_insert')?['ResourceId']",
+                                        "kict_userid": "@body('Parse_IFS_AppUser_for_insert')?['UserId']",
+                                        "kict_costcenter": "@body('Parse_IFS_AppUser_for_insert')?['CostCenter']",
+                                        "kict_email": "@body('Parse_IFS_AppUser_for_insert')?['EMail']",
+                                        "kict_orgcode": "@body('Parse_IFS_AppUser_for_insert')?['OrgCode']",
+                                        "kict_phoneno": "@body('Parse_IFS_AppUser_for_insert')?['PhoneNo']",
+                                        "kict_poscode": "@body('Parse_IFS_AppUser_for_insert')?['PosCode']",
+                                        "kict_resourceseq": "@body('Parse_IFS_AppUser_for_insert')?['ResourceSeq']",
+                                        "kict_supempno": "@body('Parse_IFS_AppUser_for_insert')?['SupEmpNo']",
+                                        "kict_supname": "@body('Parse_IFS_AppUser_for_insert')?['SupName']"
+                                    },
+                                    "authentication": {
+                                        "type": "ManagedServiceIdentity",
+                                        "audience": "@{parameters('DataverseOrganization')}"
+                                    }
+                                },
+                                "runAfter": {
+                                    "Parse_IFS_AppUser_for_insert": [
+                                        "Succeeded"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "For_each_AppUser_to_update": {
+                        "type": "Foreach",
+                        "foreach": "@body('AppUsers_to_update')",
+                        "actions": {
+                            "Get_CompanyPerson_for_update": {
+                                "type": "Http",
+                              "inputs": {
+                                "uri": "@{parameters('IfsTechAppWebApiUri')}/PersonnelFile/CompanyPerson/@{split(item(), '-')[0]}/@{split(item(), '-')[1]}",
+                                "method": "GET",
+                                "headers": {
+                                  "x-api-key": "@parameters('IFSAPIKey')"
+                                }
+                              },
+                                "runtimeConfiguration": {
+                                    "contentTransfer": {
+                                        "transferMode": "Chunked"
+                                    }
+                                }
+                            },
+                            "Parse_CompanyPerson_for_update": {
+                                "type": "ParseJson",
+                                "inputs": {
+                                    "content": "@body('Get_CompanyPerson_for_update')",
+                                    "schema": {
+                                        "type": "object",
+                                        "properties": {
+                                            "CompanyId": {
+                                                "type": "string"
+                                            },
+                                            "EmpNo": {
+                                                "type": "string"
+                                            },
+                                            "PersonId": {
+                                                "type": "string"
+                                            },
+                                            "EmployeeName": {
+                                                "type": "string"
+                                            },
+                                            "OrgCode": {
+                                                "type": "string"
+                                            },
+                                            "PosCode": {
+                                                "type": "string"
+                                            },
+                                            "Supervisor": {
+                                                "type": "string"
+                                            }
+                                        }
+                                    }
+                                },
+                                "runAfter": {
+                                    "Get_CompanyPerson_for_update": [
+                                        "SUCCEEDED"
+                                    ]
+                                }
+                            },
+                            "Orchestrate_CompanyPerson_data_for_update": {
+                                "type": "Scope",
+                                "actions": {
+                                    "Get_ResourcePerson_for_update": {
+                                        "type": "Http",
+                                      "inputs": {
+                                        "uri": "@{parameters('IfsTechAppWebApiUri')}/ResourceDetails/ResourcePerson/@{body('Parse_CompanyPerson_for_update')?['PersonId']}",
+                                        "method": "GET",
+                                        "headers": {
+                                          "accept": "application/json",
+                                          "x-api-key": "@parameters('IFSAPIKey')"
+                                        }
+                                      },
+                                        "runtimeConfiguration": {
+                                            "contentTransfer": {
+                                                "transferMode": "Chunked"
+                                            }
+                                        }
+                                    },
+                                    "Parse_ResourcePerson_for_update": {
+                                        "type": "ParseJson",
+                                        "inputs": {
+                                            "content": "@body('Get_ResourcePerson_for_update')",
+                                            "schema": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "ResourceSeq": {
+                                                        "type": "integer"
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "runAfter": {
+                                            "Get_ResourcePerson_for_update": [
+                                                "SUCCEEDED"
+                                            ]
+                                        }
+                                    },
+                                    "Get_Resource_for_update": {
+                                        "type": "Http",
+                                      "inputs": {
+                                        "uri": "@{parameters('IfsTechAppWebApiUri')}/ResourceDetails/Resource/@{body('Parse_ResourcePerson_for_update')?['ResourceSeq']}/ResourceIdRef",
+                                        "method": "GET",
+                                        "headers": {
+                                          "accept": "application/json",
+                                          "x-api-key": "@parameters('IFSAPIKey')"
+                                        }
+                                      },
+                                        "runAfter": {
+                                            "Parse_ResourcePerson_for_update": [
+                                                "SUCCEEDED"
+                                            ]
+                                        },
+                                        "runtimeConfiguration": {
+                                            "contentTransfer": {
+                                                "transferMode": "Chunked"
+                                            }
+                                        }
+                                    },
+                                    "Get_PersonInfo_for_update": {
+                                        "type": "Http",
+                                      "inputs": {
+                                        "uri": "@{parameters('IfsTechAppWebApiUri')}/Person/PersonInfo/@{body('Parse_CompanyPerson_for_update')?['PersonId']}",
+                                        "method": "GET",
+                                        "headers": {
+                                          "accept": "application/json",
+                                          "x-api-key": "@parameters('IFSAPIKey')"
+                                        }
+                                      },
+                                        "runtimeConfiguration": {
+                                            "contentTransfer": {
+                                                "transferMode": "Chunked"
+                                            }
+                                        }
+                                    },
+                                    "Parse_PersonInfo_for_update": {
+                                        "type": "ParseJson",
+                                        "inputs": {
+                                            "content": "@body('Get_PersonInfo_for_update')",
+                                            "schema": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "UserId": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "runAfter": {
+                                            "Get_PersonInfo_for_update": [
+                                                "SUCCEEDED"
+                                            ]
+                                        }
+                                    },
+                                    "Get_PrivateContactInfo_for_update": {
+                                        "type": "Http",
+                                      "inputs": {
+                                        "uri": "@{parameters('IfsTechAppWebApiUri')}/PersonnelFile/PrivateContactInfo",
+                                        "method": "GET",
+                                        "headers": {
+                                          "accept": "application/json",
+                                          "x-api-key": "@parameters('IFSAPIKey')"
+                                        },
+                                        "queries": {
+                                          "filter": "PersonId eq '@{body('Parse_CompanyPerson_for_update')?['PersonId']}' and AddressId eq 'ARBETE'"
+                                        }
+                                      },
+                                        "runtimeConfiguration": {
+                                            "contentTransfer": {
+                                                "transferMode": "Chunked"
+                                            }
+                                        }
+                                    },
+                                    "Parse_PrivateContactInfo_for_update": {
+                                        "type": "ParseJson",
+                                        "inputs": {
+                                            "content": "@body('Get_PrivateContactInfo_for_update')",
+                                            "schema": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "CommData": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "runAfter": {
+                                            "Get_PrivateContactInfo_for_update": [
+                                                "SUCCEEDED"
+                                            ]
+                                        }
+                                    },
+                                    "Parse_Resource_for_update": {
+                                        "type": "ParseJson",
+                                        "inputs": {
+                                            "content": "@body('Get_Resource_for_update')",
+                                            "schema": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "ResourceId": {
+                                                        "type": "string"
+                                                    },
+                                                    "Site": {
+                                                        "type": "string"
+                                                    },
+                                                    "ResourceParentSeqsText": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "runAfter": {
+                                            "Get_Resource_for_update": [
+                                                "SUCCEEDED"
+                                            ]
+                                        }
+                                    }
+                                },
+                                "runAfter": {
+                                    "Parse_CompanyPerson_for_update": [
+                                        "SUCCEEDED"
+                                    ]
+                                }
+                            },
+                            "IFS_AppUser_for_update": {
+                                "type": "Compose",
+                                "inputs": {
+                                    "Company": "@{body('Parse_CompanyPerson_for_update')?['CompanyId']}",
+                                    "EmpNo": "@{body('Parse_CompanyPerson_for_update')?['EmpNo']}",
+                                    "PersonId": "@{body('Parse_CompanyPerson_for_update')?['PersonId']}",
+                                    "EmployeeName": "@{body('Parse_CompanyPerson_for_update')?['EmployeeName']}",
+                                    "ResourceSeq": "@body('Parse_ResourcePerson_for_update')?['ResourceSeq']",
+                                    "ResourceId": "@{body('Parse_Resource_for_update')?['ResourceId']}",
+                                    "UserId": "@{body('Parse_PersonInfo_for_update')?['UserId']}",
+                                    "OrgCode": "@{body('Parse_CompanyPerson_for_update')?['OrgCode']}",
+                                    "CostCenter": "@{if(\n  or(\n    equals(body('Parse_CompanyPerson_for_update')?['OrgCode'], null),\n    equals(body('Parse_CompanyPerson_for_update')?['OrgCode'], '')\n  ),\n  null,\n  split(body('Parse_CompanyPerson_for_update')?['OrgCode'], '-')[0]\n)}",
+                                    "PosCode": "@{body('Parse_CompanyPerson_for_update')?['PosCode']}",
+                                    "EMail": "@{\n  if(\n    empty(body('Parse_PrivateContactInfo_for_update')),\n    null,\n    if(\n      or(\n        less(indexOf(body('Parse_PrivateContactInfo_for_update')?[0]?['CommData'], '['), 0),\n        less(indexOf(body('Parse_PrivateContactInfo_for_update')?[0]?['CommData'], ']'), 0)\n      ),\n      null,\n      substring(\n        body('Parse_PrivateContactInfo_for_update')?[0]?['CommData'],\n        add(indexOf(body('Parse_PrivateContactInfo_for_update')?[0]?['CommData'], '['), 1),\n        sub(indexOf(body('Parse_PrivateContactInfo_for_update')?[0]?['CommData'], ']'), add(indexOf(body('Parse_PrivateContactInfo_for_update')?[0]?['CommData'], '['), 1))\n      )\n    )\n  )\n}",
+                                    "PhoneNo": "@{\n  if(\n    empty(body('Parse_PrivateContactInfo_for_update')),\n    null,\n    if(\n      contains(body('Parse_PrivateContactInfo_for_update')?[0]?['CommData'], 'Mobile'),\n      trim(\n        first(\n          split(\n            last(\n              split(body('Parse_PrivateContactInfo_for_update')?[0]?['CommData'], '| Mobile |')\n            ),\n            '|'\n          )\n        )\n      ),\n      null\n    )\n  )\n}",
+                                    "SupEmpNo": "@{if(\n    or(\n        equals(body('Parse_CompanyPerson_for_update')?['Supervisor'], null),\n        equals(body('Parse_CompanyPerson_for_update')?['Supervisor'], '')\n    ),\n    null,\n    split(\n        split(body('Parse_CompanyPerson_for_update')?['Supervisor'], '^')[0],\n        ' - '\n    )[0]\n)}",
+                                    "SupName": "@{if(\n    or(\n        equals(body('Parse_CompanyPerson_for_update')?['Supervisor'], null),\n        equals(body('Parse_CompanyPerson_for_update')?['Supervisor'], '')\n    ),\n    null,\n    trim(\n        split(\n            split(body('Parse_CompanyPerson_for_update')?['Supervisor'], '^')[0],\n            ' - '\n        )[1]\n    )\n)}"
+                                },
+                                "runAfter": {
+                                    "Orchestrate_CompanyPerson_data_for_update": [
+                                        "SUCCEEDED"
+                                    ]
+                                }
+                            },
+                            "Get_Dataverse_AppUser_for_update": {
+                                "type": "Query",
+                                "inputs": {
+                                    "from": "@body('List_AppUsers')?['value']",
+                                    "where": "@equals(item()?['kict_companyidempno'],items('For_each_AppUser_to_update'))"
+                                },
+                                "runAfter": {
+                                    "IFS_AppUser_for_update": [
+                                        "SUCCEEDED"
+                                    ]
+                                }
+                            },
+                            "Dataverse_AppUser_for_update": {
+                                "type": "Compose",
+                                "inputs": {
+                                    "Company": "@{body('Get_Dataverse_AppUser_for_update')?[0]?['kict_company']}",
+                                    "EmpNo": "@{body('Get_Dataverse_AppUser_for_update')?[0]?['kict_empno']}",
+                                    "PersonId": "@{body('Get_Dataverse_AppUser_for_update')?[0]?['kict_personid']}",
+                                    "EmployeeName": "@{body('Get_Dataverse_AppUser_for_update')?[0]?['kict_employeename']}",
+                                    "ResourceSeq": "@body('Get_Dataverse_AppUser_for_update')?[0]?['kict_resourceseq']",
+                                    "ResourceId": "@{body('Get_Dataverse_AppUser_for_update')?[0]?['kict_resourceid']}",
+                                    "UserId": "@{body('Get_Dataverse_AppUser_for_update')?[0]?['kict_userid']}",
+                                    "OrgCode": "@{body('Get_Dataverse_AppUser_for_update')?[0]?['kict_orgcode']}",
+                                    "CostCenter": "@{body('Get_Dataverse_AppUser_for_update')?[0]?['kict_costcenter']}",
+                                    "PosCode": "@{body('Get_Dataverse_AppUser_for_update')?[0]?['kict_poscode']}",
+                                    "EMail": "@{body('Get_Dataverse_AppUser_for_update')?[0]?['kict_email']}",
+                                    "PhoneNo": "@{body('Get_Dataverse_AppUser_for_update')?[0]?['kict_phoneno']}",
+                                    "SupEmpNo": "@{body('Get_Dataverse_AppUser_for_update')?[0]?['kict_supempno']}",
+                                    "SupName": "@{body('Get_Dataverse_AppUser_for_update')?[0]?['kict_supname']}"
+                                },
+                                "runAfter": {
+                                    "Get_Dataverse_AppUser_for_update": [
+                                        "SUCCEEDED"
+                                    ]
+                                }
+                            },
+                            "Condition": {
+                                "type": "If",
+                                "expression": {
+                                    "and": [
+                                        {
+                                            "not": {
+                                                "equals": [
+                                                    "@outputs('IFS_AppUser_for_update')",
+                                                    "@outputs('Dataverse_AppUser_for_update')"
+                                                ]
+                                            }
+                                        }
+                                    ]
+                                },
+                                "actions": {
+                                    "Update_an_AppUser": {
+                                        "type": "Http",
+                                        "inputs": {
+                                            "method": "PATCH",
+                                            "uri": "@{concat(parameters('DataverseOrganization'), '/api/data/v9.1/kict_appusers(', body('Get_Dataverse_AppUser_for_update')?[0]?['kict_appuserid'], ')')}",
+                                            "headers": {
+                                                "Accept": "application/json;odata.metadata=full",
+                                                "Prefer": "return=representation,odata.include-annotations=*"
+                                            },
+                                            "body": {
+                                                "kict_company": "@body('Parse_IFS_AppUser_for_update')?['Company']",
+                                                "kict_companyidempno": "@{body('Parse_IFS_AppUser_for_update')?['Company']}-@{body('Parse_IFS_AppUser_for_update')?['EmpNo']}",
+                                                "kict_employeename": "@body('Parse_IFS_AppUser_for_update')?['EmployeeName']",
+                                                "kict_empno": "@body('Parse_IFS_AppUser_for_update')?['EmpNo']",
+                                                "kict_personid": "@body('Parse_IFS_AppUser_for_update')?['PersonId']",
+                                                "kict_resourceid": "@body('Parse_IFS_AppUser_for_update')?['ResourceId']",
+                                                "kict_userid": "@body('Parse_IFS_AppUser_for_update')?['UserId']",
+                                                "kict_costcenter": "@body('Parse_IFS_AppUser_for_update')?['CostCenter']",
+                                                "kict_email": "@body('Parse_IFS_AppUser_for_update')?['EMail']",
+                                                "kict_orgcode": "@body('Parse_IFS_AppUser_for_update')?['OrgCode']",
+                                                "kict_phoneno": "@body('Parse_IFS_AppUser_for_update')?['PhoneNo']",
+                                                "kict_poscode": "@body('Parse_IFS_AppUser_for_update')?['PosCode']",
+                                                "kict_resourceseq": "@body('Parse_IFS_AppUser_for_update')?['ResourceSeq']",
+                                                "kict_supempno": "@body('Parse_IFS_AppUser_for_update')?['SupEmpNo']",
+                                                "kict_supname": "@body('Parse_IFS_AppUser_for_update')?['SupName']"
+                                            },
+                                            "authentication": {
+                                                "type": "ManagedServiceIdentity",
+                                                "audience": "@{parameters('DataverseOrganization')}"
+                                            }
+                                        },
+                                        "runAfter": {
+                                            "Parse_IFS_AppUser_for_update": [
+                                                "Succeeded"
+                                            ]
+                                        }
+                                    },
+                                    "Parse_IFS_AppUser_for_update": {
+                                        "type": "ParseJson",
+                                        "inputs": {
+                                            "content": "@outputs('IFS_AppUser_for_update')",
+                                            "schema": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "Company": {
+                                                        "type": "string"
+                                                    },
+                                                    "EmpNo": {
+                                                        "type": "string"
+                                                    },
+                                                    "PersonId": {
+                                                        "type": "string"
+                                                    },
+                                                    "EmployeeName": {
+                                                        "type": "string"
+                                                    },
+                                                    "ResourceSeq": {
+                                                        "type": "integer"
+                                                    },
+                                                    "ResourceId": {
+                                                        "type": "string"
+                                                    },
+                                                    "UserId": {
+                                                        "type": "string"
+                                                    },
+                                                    "OrgCode": {
+                                                        "type": "string"
+                                                    },
+                                                    "CostCenter": {
+                                                        "type": "string"
+                                                    },
+                                                    "PosCode": {
+                                                        "type": "string"
+                                                    },
+                                                    "EMail": {
+                                                        "type": "string"
+                                                    },
+                                                    "PhoneNo": {
+                                                        "type": "string"
+                                                    },
+                                                    "SupEmpNo": {
+                                                        "type": "string"
+                                                    },
+                                                    "SupName": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "Company",
+                                                    "EmpNo",
+                                                    "EmployeeName",
+                                                    "PersonId",
+                                                    "ResourceId",
+                                                    "UserId"
+                                                ]
+                                            }
+                                        }
+                                    }
+                                },
+                                "else": {
+                                    "actions": {}
+                                },
+                                "runAfter": {
+                                    "Dataverse_AppUser_for_update": [
+                                        "SUCCEEDED"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "runAfter": {
+                    "Compare_data": [
+                        "SUCCEEDED"
+                    ]
+                }
+            }
+        },
+        "contentVersion": "1.0.0.0",
+        "outputs": {},
+        "triggers": {
+            "Recurrence": {
+                "type": "Recurrence",
+                "recurrence": {
+                    "interval": 1,
+                    "frequency": "Day",
+                    "timeZone": "W. Europe Standard Time",
+                    "schedule": {
+                        "hours": [
+                            5
+                        ]
+                    }
+                }
+            }
+        }
+    },
+    "kind": "Stateful"
+}

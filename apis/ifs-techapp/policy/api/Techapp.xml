@@ -1,0 +1,47 @@
+<!--
+    - Policies are applied in the order they appear.
+    - Position <base/> inside a section to inherit policies from the outer scope.
+    - Comments within policies are not preserved.
+-->
+<!-- Add policies as children to the <inbound>, <outbound>, <backend>, and <on-error> elements -->
+<policies>
+    <!-- Throttle, authorize, validate, cache, or transform the requests -->
+    <inbound>
+        <base />
+        <!-- Validate token -->
+        <!--
+        <validate-azure-ad-token tenant-id="{{tenant-id}}" output-token-variable-name="jwt">
+            <client-application-ids>
+                <application-id>{{tbd-client-app-id}}</application-id>
+            </client-application-ids>
+            <audiences>
+                <audience>api://{{apim-app-id}}</audience>
+            </audiences>
+            <required-claims>
+                <claim name="roles" match="any">
+                    <value>tbd</value>
+                </claim>
+            </required-claims>
+        </validate-azure-ad-token>
+        -->
+        <!-- Once token has been validated, remove the Authorization header to call backend with signature -->
+        <set-header name="Authorization" exists-action="override">
+            <value />
+        </set-header>
+        <!-- Call backend with signature -->
+        <set-backend-service backend-id="${backend_id}" />
+        <set-header name="Ocp-Apim-Subscription-Key" exists-action="delete" />
+    </inbound>
+    <!-- Control if and how the requests are forwarded to services  -->
+    <backend>
+        <base />
+    </backend>
+    <!-- Customize the responses -->
+    <outbound>
+        <base />
+    </outbound>
+    <!-- Handle exceptions and customize error responses  -->
+    <on-error>
+        <base />
+    </on-error>
+</policies>

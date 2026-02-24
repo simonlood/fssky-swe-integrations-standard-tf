@@ -1,0 +1,505 @@
+{
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "contentVersion": "1.0.0.0",
+    "triggers": {
+      "manual": {
+        "type": "Request",
+        "kind": "Http",
+        "inputs": {
+          "method": "POST",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "Contract": {
+                "type": "string"
+              },
+              "MchCode": {
+                "type": "string"
+              },
+              "MchName": {
+                "type": "string"
+              },
+              "ObjLevel": {
+                "type": "string"
+              },
+              "MchType": {
+                "type": "string"
+              },
+              "SupContract": {
+                "type": "string"
+              },
+              "SupMchCode": {
+                "type": "string"
+              },
+              "GroupId": {
+                "type": "string"
+              },
+              "Address1": {
+                "type": "string"
+              },
+              "Address2": {
+                "type": "string"
+              },
+              "ZipCode": {
+                "type": "string"
+              },
+              "City": {
+                "type": "string"
+              },
+              "County": {
+                "type": "string"
+              },
+              "CountryCode": {
+                "type": "string"
+              },
+              "EquipmentObjectParties": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "Contract",
+              "MchCode",
+              "MchName",
+              "ObjLevel",
+              "Address1",
+              "ZipCode",
+              "City",
+              "County",
+              "CountryCode",
+              "EquipmentObjectParties"
+            ]
+          }
+        }
+      }
+    },
+    "actions": {
+      "Initialize_variables": {
+        "runAfter": {},
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "IfsBaseUrl",
+              "type": "string",
+              "value": "@parameters('IFSBaseUri')"
+            },
+            {
+              "name": "PmProgApplicationStatus",
+              "type": "boolean",
+              "value": false
+            },
+            {
+              "name": "SafeAccessCode",
+              "type": "string",
+              "value": "NotRequired"
+            },
+            {
+              "name": "IsGeographicObject",
+              "type": "boolean",
+              "value": false
+            },
+            {
+              "name": "LocationIds",
+              "type": "array"
+            },
+            {
+              "name": "LocationId",
+              "type": "string"
+            },
+            {
+              "name": "SchedulingExist",
+              "type": "boolean",
+              "value": false
+            },
+            {
+              "name": "AvailabilityExist",
+              "type": "boolean",
+              "value": false
+            },
+            {
+              "name": "MchCodes",
+              "type": "string",
+              "value": "TRUE"
+            },
+            {
+              "name": "PartyType_Customer",
+              "type": "string",
+              "value": "Customer"
+            },
+            {
+              "name": "VisitAddress",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "name": "LocationSpecificAddress",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "name": "PrimaryAddress",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "name": "PositionAddress",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "name": "PartyType_Company",
+              "type": "string",
+              "value": "Company"
+            }
+          ]
+        }
+      },
+      "EquipmentFunctional": {
+        "actions": {
+          "Post_EuipmentFunctional": {
+            "type": "Http",
+            "inputs": {
+              "uri": "@{variables('IfsBaseUrl')}FunctionalObjectHandling.svc/EquipmentFunctionalSet",
+              "method": "POST",
+              "headers": {
+                "Authorization": "@parameters('IFSBasicAuthKey')"
+              },
+              "body": {
+                "Contract": "@{triggerBody()?['Contract']}",
+                "MchCode": "@{triggerBody()?['MchCode']}",
+                "MchName": "@{triggerBody()?['MchName']}",
+                "ObjLevel": "@{triggerBody()?['ObjLevel']}",
+                "MchType": "@{triggerBody()?['MchType']}",
+                "SupContract": "@{triggerBody()?['SupContract']}",
+                "SupMchCode": "@{triggerBody()?['SupMchCode']}",
+                "GroupId": "@{triggerBody()?['GroupId']}",
+                "PmProgApplicationStatus": "@variables('PmProgApplicationStatus')",
+                "SafeAccessCode": "@{variables('SafeAccessCode')}",
+                "IsGeographicObject": "@variables('IsGeographicObject')",
+                "LocationId": "@{variables('LocationId')}"
+              },
+              "retryPolicy": {
+                "type": "fixed",
+                "count": 2,
+                "interval": "PT10S"
+              }
+            },
+            "runtimeConfiguration": {
+              "contentTransfer": {
+                "transferMode": "Chunked"
+              }
+            }
+          }
+        },
+        "runAfter": {
+          "Initialize_variables": [
+            "Succeeded"
+          ]
+        },
+        "type": "Scope"
+      },
+      "Response_500": {
+        "runAfter": {
+          "EquipmentObjectParty": [
+            "TimedOut",
+            "Skipped",
+            "Failed"
+          ]
+        },
+        "type": "Response",
+        "kind": "Http",
+        "inputs": {
+          "statusCode": 500,
+          "body": {
+            "error": {
+              "code": "ODATA_PROVIDER_ERROR",
+              "message": "An internal server error occurred. Contact administrator."
+            }
+          }
+        }
+      },
+      "Response_201": {
+        "runAfter": {
+          "EquipmentObjectParty": [
+            "Succeeded"
+          ]
+        },
+        "type": "Response",
+        "kind": "Http",
+        "inputs": {
+          "statusCode": "@outputs('Post_EuipmentFunctional')?['statusCode']",
+          "body": "@body('Post_EuipmentFunctional')"
+        }
+      },
+      "Post_EquipmentFunctional_success": {
+        "actions": {},
+        "runAfter": {
+          "EquipmentFunctional": [
+            "Succeeded"
+          ]
+        },
+        "else": {
+          "actions": {
+            "Response": {
+              "type": "Response",
+              "kind": "Http",
+              "inputs": {
+                "statusCode": "@outputs('Post_EuipmentFunctional')?['statusCode']",
+                "body": "@body('Post_EuipmentFunctional')"
+              }
+            },
+            "Terminate-copy": {
+              "runAfter": {
+                "Response": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Failed",
+                "runError": {
+                  "code": "@outputs('Post_EuipmentFunctional')?['statusCode']",
+                  "message": "Database error occurred. Contact administrator."
+                }
+              }
+            }
+          }
+        },
+        "expression": {
+          "and": [
+            {
+              "equals": [
+                "@outputs('Post_EuipmentFunctional')?['statusCode']",
+                201
+              ]
+            }
+          ]
+        },
+        "type": "If"
+      },
+      "Location": {
+        "actions": {
+          "Get_LocationId": {
+            "type": "Http",
+            "inputs": {
+              "uri": "@{variables('IfsBaseUrl')}LocationHandling.svc/LocationSet?$orderby=Cf_Location_Id desc&$top=1&$select=LocationId",
+              "method": "GET",
+              "headers": {
+                "Authorization": "@parameters('IFSBasicAuthKey')"
+              }
+            },
+            "runtimeConfiguration": {
+              "contentTransfer": {
+                "transferMode": "Chunked"
+              }
+            }
+          },
+          "Post_Location": {
+            "runAfter": {
+              "For_each_LocationId": [
+                "Succeeded"
+              ]
+            },
+            "type": "Http",
+            "inputs": {
+              "uri": "@{variables('IfsBaseUrl')}LocationHandling.svc/LocationSet",
+              "method": "POST",
+              "headers": {
+                "Authorization": "@parameters('IFSBasicAuthKey')"
+              },
+              "body": {
+                "LocationId": "@{variables('LocationId')}",
+                "Name": "Location-@{triggerBody()?['MchCode']}",
+                "SchedulingExist": "@variables('SchedulingExist')",
+                "AvailabilityExist": "@variables('AvailabilityExist')",
+                "MchCodes": "@{variables('MchCodes')}"
+              }
+            },
+            "runtimeConfiguration": {
+              "contentTransfer": {
+                "transferMode": "Chunked"
+              }
+            }
+          },
+          "Parse_LocationId": {
+            "runAfter": {
+              "Get_LocationId": [
+                "Succeeded"
+              ]
+            },
+            "type": "ParseJson",
+            "inputs": {
+              "content": "@body('Get_LocationId')",
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "LocationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "LocationId"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "For_each_LocationId": {
+            "foreach": "@outputs('Parse_LocationId')?['body']?['value']",
+            "actions": {
+              "Set_LocationId": {
+                "type": "SetVariable",
+                "inputs": {
+                  "name": "LocationId",
+                  "value": "@string(\r\n  add(\r\n    int(item()?['LocationId']), \r\n    1\r\n  )\r\n)"
+                }
+              }
+            },
+            "runAfter": {
+              "Parse_LocationId": [
+                "Succeeded"
+              ]
+            },
+            "type": "Foreach"
+          },
+          "Patch_EuipmentFunctional": {
+            "runAfter": {
+              "Post_Location": [
+                "Succeeded"
+              ]
+            },
+            "type": "Http",
+            "inputs": {
+              "uri": "@{variables('IfsBaseUrl')}FunctionalObjectHandling.svc/EquipmentFunctionalSet(MchCode='@{triggerBody()?['MchCode']}',Contract='@{triggerBody()?['Contract']}')",
+              "method": "PATCH",
+              "headers": {
+                "Authorization": "@parameters('IFSBasicAuthKey')"
+              },
+              "body": {
+                "MchName": "@{triggerBody()?['MchCode']}",
+                "ObjLevel": "@{triggerBody()?['ObjLevel']}",
+                "PmProgApplicationStatus": "@variables('PmProgApplicationStatus')",
+                "SafeAccessCode": "@{variables('SafeAccessCode')}",
+                "IsGeographicObject": "@variables('IsGeographicObject')",
+                "LocationId": "@{variables('LocationId')}"
+              },
+              "retryPolicy": {
+                "type": "fixed",
+                "count": 2,
+                "interval": "PT10S"
+              }
+            },
+            "runtimeConfiguration": {
+              "contentTransfer": {
+                "transferMode": "Chunked"
+              }
+            }
+          },
+          "Post_LocationAddress": {
+            "runAfter": {
+              "Patch_EuipmentFunctional": [
+                "Succeeded"
+              ]
+            },
+            "type": "Http",
+            "inputs": {
+              "uri": "@{variables('IfsBaseUrl')}LocationHandling.svc/LocationSet(LocationId='@{variables('LocationId')}')/LocationAddressArray",
+              "method": "POST",
+              "headers": {
+                "Authorization": "@parameters('IFSBasicAuthKey')"
+              },
+              "body": {
+                "LocationId": "@{variables('LocationId')}",
+                "PartyType": "@{variables('PartyType_Company')}",
+                "VisitAddress": "@variables('VisitAddress')",
+                "LocationSpecificAddress": "@variables('LocationSpecificAddress')",
+                "PrimaryAddress": "@variables('PrimaryAddress')",
+                "PositionAddress": "@variables('PositionAddress')",
+                "Address1": "@{triggerBody()?['Address1']}",
+                "Address2": "@{triggerBody()?['Address2']}",
+                "ZipCode": "@{triggerBody()?['ZipCode']}",
+                "City": "@{triggerBody()?['City']}",
+                "County": "@{triggerBody()?['County']}",
+                "CountryCode": "@{triggerBody()?['CountryCode']}"
+              }
+            },
+            "runtimeConfiguration": {
+              "contentTransfer": {
+                "transferMode": "Chunked"
+              }
+            }
+          }
+        },
+        "runAfter": {
+          "Post_EquipmentFunctional_success": [
+            "Succeeded"
+          ]
+        },
+        "type": "Scope"
+      },
+      "EquipmentObjectParty": {
+        "actions": {
+          "For_each_EquipmentObjectParties": {
+            "foreach": "@triggerBody()?['EquipmentObjectParties']",
+            "actions": {
+              "Post_EquipmentObjectParty": {
+                "type": "Http",
+                "inputs": {
+                  "uri": "@{variables('IfsBaseUrl')}FunctionalObjectHandling.svc/EquipmentObjectPartySet",
+                  "method": "POST",
+                  "headers": {
+                    "Authorization": "@parameters('IFSBasicAuthKey')"
+                  },
+                  "body": {
+                    "Contract": "@{triggerBody()?['Contract']}",
+                    "MchCode": "@{triggerBody()?['MchCode']}",
+                    "Identity": "@{items('For_each_EquipmentObjectParties')}",
+                    "PartyType": "@{variables('PartyType_Customer')}"
+                  }
+                },
+                "runtimeConfiguration": {
+                  "contentTransfer": {
+                    "transferMode": "Chunked"
+                  }
+                }
+              }
+            },
+            "type": "Foreach"
+          }
+        },
+        "runAfter": {
+          "Location": [
+            "Succeeded"
+          ]
+        },
+        "type": "Scope"
+      }
+    },
+    "outputs": {},
+    "parameters": {
+      "$connections": {
+        "type": "Object",
+        "defaultValue": {}
+      }
+    }
+  },
+  "parameters": {
+    "$connections": {
+      "type": "Object",
+      "value": {}
+    }
+  }
+}

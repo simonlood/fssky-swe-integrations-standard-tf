@@ -1,0 +1,136 @@
+{
+    "openapi": "3.0.1",
+    "info": {
+        "title": "IFS Person Api",
+        "description": " Internal version 0.0.1",
+        "version": "v1"
+    },
+    "paths": {
+        "/Person/ActiveUser": {
+            "get": {
+                "tags": ["Person"],
+                "summary": "Get Active Users",
+                "description": "Get active users from IFS",
+                "parameters": [
+                    {
+                        "name": "active",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success"
+                    },
+                    "400": {
+                        "description": "Bad Request"
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "500": {
+                        "description": "Unexpected error occurred"
+                    }
+                }
+            }
+        },
+        "/Person/PersonGeneralInfo": {
+            "get": {
+                "tags": ["Person"],
+                "summary": "Get Person General Info",
+                "description": "Get person general info from IFS",
+                "parameters": [
+                    {
+                        "name": "userId",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success"
+                    },
+                    "400": {
+                        "description": "Bad Request"
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "500": {
+                        "description": "Unexpected error occurred"
+                    }
+                }
+            }
+        },
+        "/Person/PersonGeneralInfoCollection": {
+            "get": {
+                "tags": ["Person"],
+                "summary": "Get Person General Info Collection",
+                "description": "Get person general info collection from IFS",
+                "responses": {
+                    "200": {
+                        "description": "Success"
+                    },
+                    "400": {
+                        "description": "Bad Request"
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "500": {
+                        "description": "Unexpected error occurred"
+                    }
+                }
+            }
+        },
+        "/Person/PersonCompanyInfo": {
+            "get": {
+                "tags": ["Person"],
+                "summary": "Get Person Company Info",
+                "description": "Get person company info from IFS",
+                "parameters": [
+                    {
+                        "name": "personId",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success"
+                    },
+                    "400": {
+                        "description": "Bad Request"
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "500": {
+                        "description": "Unexpected error occurred"
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "securitySchemes": {
+            "x-api-key": {
+                "type": "apiKey",
+                "description": "AWS ApiKey scheme (x-api-key: \"{token}\")",
+                "name": "x-api-key",
+                "in": "header"
+            }
+        }
+    },
+    "security": [
+        {
+            "x-api-key": []
+        }
+    ]
+}

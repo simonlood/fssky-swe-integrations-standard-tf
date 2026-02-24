@@ -1,0 +1,34 @@
+{
+  "DataverseOrganization": {
+    "type": "String",
+    "value": "https://techapp-dev.crm22.dynamics.com"
+  },
+  "IFSAPIKey": {
+    "type": "String",
+    "value": "@appsetting('IFSAPIKeySecret')"
+  },
+  "IFSBasicAuthKey": {
+    "type": "String",
+    "value": "@appsetting('IFSBasicAuthKeySecret')"
+  },
+  "IFSBaseUri": {
+    "type": "String",
+    "value": "https://ifs-test.l-t.se/int/ifsapplications/projection/v1/"
+  },
+  "IfsServiceWebApiUrl": {
+    "type": "String",    
+    "value": "https://fs-int-ifs-api-service-dev.fs-int-shared-ase-dev.appserviceenvironment.net"
+  },
+  "IfsTechAppWebApiUri": {
+    "type": "String",
+    "value": "https://fs-int-ifs-api-techapp-dev.fs-int-shared-ase-dev.appserviceenvironment.net"
+  },
+  "SymbrioSftpIncomingFilePath": {
+    "type": "String",
+    "value": "/Incoming/Temp"
+  },
+  "SymbrioSftpOutgoingFilePath": {
+    "type": "String",
+    "value": "Outgoing/Temp"
+  }
+}

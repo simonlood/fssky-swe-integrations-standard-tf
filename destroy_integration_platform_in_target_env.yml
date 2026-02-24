@@ -1,0 +1,40 @@
+trigger: none
+
+pool: #ubuntu-latest
+    ##vmImage: ubuntu-latest
+    name: fs-core-vmss-devops-agent-linux
+
+parameters:
+    - name: target_environment
+      displayName: Target environment
+      values:
+          - dev
+          - test
+      default: dev
+
+variables:
+    - template: ./configuration/environment/environment_variables.yml
+      parameters:
+          environment: ${{parameters.target_environment}}
+    - name: terraform_version
+      value: 1.5.7
+
+resources:
+    repositories:
+        - repository: cicd_components
+          type: git
+          name: IacModules/cicd_components
+          ref: refs/heads/main ## Selects branch for cicd_components.
+
+        - repository: solution
+          type: git
+          name: IntegrationsStandardSweCommon/IntegrationsStandardSweCommon
+          ref: $(Build.SourceBranch) ##refs/heads/main ## Selects branch for dataplatform.
+
+stages:
+    # --------------------------------------------- Infra ------------------------------------------
+    - stage: destroy_infra_in_${{parameters.target_environment}}
+      jobs:
+          - template: pipelines/terraform_destroy.yml@cicd_components
+            parameters:
+                terraform_version: $(terraform_version)

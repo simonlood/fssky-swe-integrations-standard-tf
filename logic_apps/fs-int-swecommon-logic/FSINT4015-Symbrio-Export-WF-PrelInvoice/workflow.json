@@ -1,0 +1,145 @@
+{
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "contentVersion": "1.0.0.0",
+    "triggers": {
+      "When_a_file_is_added_or_updated": {
+        "type": "ServiceProvider",
+        "kind": "Polling",
+        "inputs": {
+          "parameters": {
+            "folderPath": "@{parameters('SymbrioSftpOutgoingFilePath')}",
+            "includeFileContent": true
+          },
+          "serviceProviderConfiguration": {
+            "connectionName": "conn-swecommon-internal-symbriosftp",
+            "operationId": "whenFileIsAddedOrModified",
+            "serviceProviderId": "/serviceProviders/Sftp"
+          }
+        },
+        "recurrence": {
+          "interval": 15,
+          "frequency": "Second"
+        }
+      }
+    },
+    "actions": {
+      "Create_file": {
+        "type": "ApiConnection",
+        "inputs": {
+          "host": {
+            "connection": {
+              "referenceName": "fs-apiconnection-file-ifsinvoice"
+            }
+          },
+          "method": "post",
+          "body": "@triggerBody()?['content']",
+          "headers": {
+            "ReadFileMetadataFromServer": true
+          },
+          "path": "/datasets/default/files",
+          "queries": {
+            "folderPath": "/",
+            "name": "@triggerBody()?['fileMetadata']?['name']",
+            "queryParametersSingleEncoded": true
+          }
+        },
+        "runAfter": {}
+      },
+      "Archive_-_Upload_blob_to_storage_container_based_on_a_URI": {
+        "type": "ServiceProvider",
+        "inputs": {
+          "parameters": {
+            "blobUri": "symbrioprelinvoicearchive/@{workflow()['run']['name']}_@{body('Create_file')?['DisplayName']}",
+            "content": "@triggerBody()?['content']"
+          },
+          "serviceProviderConfiguration": {
+            "connectionName": "conn-swecommon-internal-blob",
+            "operationId": "uploadBlobFromUri",
+            "serviceProviderId": "/serviceProviders/AzureBlob"
+          }
+        },
+        "runAfter": {
+          "Create_file": [
+            "SUCCEEDED"
+          ]
+        }
+      },
+      "Error_-_Upload_blob_to_storage_container_based_on_a_URI": {
+        "type": "ServiceProvider",
+        "inputs": {
+          "parameters": {
+            "blobUri": "symbrioprelinvoiceerror/@{workflow()['run']['name']}_@{body('Create_file')?['DisplayName']}",
+            "content": "@triggerBody()?['content']"
+          },
+          "serviceProviderConfiguration": {
+            "connectionName": "conn-swecommon-internal-blob",
+            "operationId": "uploadBlobFromUri",
+            "serviceProviderId": "/serviceProviders/AzureBlob"
+          }
+        },
+        "runAfter": {
+          "Create_file": [
+            "TIMEDOUT",
+            "SKIPPED",
+            "FAILED"
+          ]
+        }
+      },
+      "Delete_file": {
+        "type": "ServiceProvider",
+        "inputs": {
+          "parameters": {
+            "filePath": "@triggerBody()?['fileMetadata']?['path']",
+            "skipDelete": false
+          },
+          "serviceProviderConfiguration": {
+            "connectionName": "conn-swecommon-internal-symbriosftp",
+            "operationId": "deleteFile",
+            "serviceProviderId": "/serviceProviders/Sftp"
+          }
+        },
+        "runAfter": {
+          "Archive_-_Upload_blob_to_storage_container_based_on_a_URI": [
+            "SUCCEEDED"
+          ]
+        }
+      },
+      "Delete_file_1": {
+        "type": "ServiceProvider",
+        "inputs": {
+          "parameters": {
+            "filePath": "@triggerBody()?['fileMetadata']?['path']",
+            "skipDelete": false
+          },
+          "serviceProviderConfiguration": {
+            "connectionName": "conn-swecommon-internal-symbriosftp",
+            "operationId": "deleteFile",
+            "serviceProviderId": "/serviceProviders/Sftp"
+          }
+        },
+        "runAfter": {
+          "Error_-_Upload_blob_to_storage_container_based_on_a_URI": [
+            "SUCCEEDED"
+          ]
+        }
+      },
+      "Terminate": {
+        "type": "Terminate",
+        "inputs": {
+          "runStatus": "Failed",
+          "runError": {
+            "message": "{\n\"Error\": \"\",\n\"Status Code\" : \"\"\n}"
+          }
+        },
+        "runAfter": {
+          "Delete_file_1": [
+            "SUCCEEDED"
+          ]
+        }
+      }
+    },
+    "outputs": {}
+  },
+  "kind": "Stateful"
+}

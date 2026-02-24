@@ -1,0 +1,158 @@
+{
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "contentVersion": "1.0.0.0",
+    "triggers": {
+      "manual": {
+        "type": "Request",
+        "kind": "Http",
+        "inputs": {
+          "method": "POST",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "EmailAddress": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "EmailAddress"
+            ]
+          }
+        }
+      }
+    },
+    "actions": {
+      "Initialize_variables": {
+        "runAfter": {},
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "IfsBaseUrl",
+              "type": "string",
+              "value": "@parameters('IFSBaseUri')"
+            }
+          ]
+        }
+      },
+      "PersonEmailAddress": {
+        "actions": {
+          "Get_PersonEmailAddress": {
+            "type": "Http",
+            "inputs": {
+              "uri": "@{variables('IfsBaseUrl')}PersonHandling.svc/Reference_CommMethod?$filter=MethodId eq IfsApp.PersonHandling.CommMethodCode'EMail' and AddressId eq 'ARBETE' and PartyTypeDbVal eq 'PERSON' and tolower(Value) eq tolower('@{triggerBody()?['EmailAddress']}')",
+              "method": "GET",
+              "headers": {
+                "Authorization": "@parameters('IFSBasicAuthKey')"
+              }
+            },
+            "runtimeConfiguration": {
+              "contentTransfer": {
+                "transferMode": "Chunked"
+              }
+            }
+          }
+        },
+        "runAfter": {
+          "Initialize_variables": [
+            "Succeeded"
+          ]
+        },
+        "type": "Scope"
+      },
+      "Response": {
+        "runAfter": {
+          "Compose": [
+            "Succeeded"
+          ]
+        },
+        "type": "Response",
+        "kind": "Http",
+        "inputs": {
+          "statusCode": "@outputs('Get_PersonEmailAddress')?['statusCode']",
+          "body": "@outputs('Compose')"
+        }
+      },
+      "PersonEmailAddress_success": {
+        "actions": {},
+        "runAfter": {
+          "PersonEmailAddress": [
+            "Succeeded"
+          ]
+        },
+        "else": {
+          "actions": {
+            "Cancelled": {
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Cancelled"
+              }
+            }
+          }
+        },
+        "expression": {
+          "and": [
+            {
+              "greater": [
+                "@length(body('Get_PersonEmailAddress')?['value'])",
+                0
+              ]
+            }
+          ]
+        },
+        "type": "If"
+      },
+      "PersonUserInfo": {
+        "actions": {
+          "Get_PersonUserInfo": {
+            "type": "Http",
+            "inputs": {
+              "uri": "@{variables('IfsBaseUrl')}PersonHandling.svc/PersonInfoSet(PersonId='@{body('Get_PersonEmailAddress')?['value']?[0]?['Identity']}')",
+              "method": "GET",
+              "headers": {
+                "Authorization": "@parameters('IFSBasicAuthKey')"
+              }
+            },
+            "runtimeConfiguration": {
+              "contentTransfer": {
+                "transferMode": "Chunked"
+              }
+            }
+          }
+        },
+        "runAfter": {
+          "PersonEmailAddress_success": [
+            "Succeeded"
+          ]
+        },
+        "type": "Scope"
+      },
+      "Compose": {
+        "runAfter": {
+          "PersonUserInfo": [
+            "Succeeded"
+          ]
+        },
+        "type": "Compose",
+        "inputs": {
+          "UserId": "@body('Get_PersonUserInfo')?['UserId']",
+          "Name": "@body('Get_PersonUserInfo')?['Name']"
+        }
+      }
+    },
+    "outputs": {},
+    "parameters": {
+      "$connections": {
+        "type": "Object",
+        "defaultValue": {}
+      }
+    }
+  },
+  "parameters": {
+    "$connections": {
+      "type": "Object",
+      "value": {}
+    }
+  }
+}

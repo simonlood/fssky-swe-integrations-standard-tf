@@ -1,0 +1,101 @@
+{
+    "openapi": "3.0.1",
+    "info": {
+        "title": "IFS Article Api",
+        "description": " Internal version 0.0.1",
+        "version": "v1"
+    },
+    "paths": {
+        "/Article": {
+            "post": {
+                "tags": ["Article"],
+                "summary": "Create a new article",
+                "description": "Create a new article in IFS",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ArticleDto"
+                            }
+                        },
+                        "text/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ArticleDto"
+                            }
+                        },
+                        "application/*+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ArticleDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Success"
+                    },
+                    "400": {
+                        "description": "Bad Request"
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "500": {
+                        "description": "Unexpected error occurred"
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "ArticleDto": {
+                "type": "object",
+                "properties": {
+                    "taskSeq": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "costType": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "qty": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "salesPartSite": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "lineDescription": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "cf_C_Sales_Integration_Id": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "salesPartNo": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "additionalProperties": false
+            }
+        },
+        "securitySchemes": {
+            "x-api-key": {
+                "type": "apiKey",
+                "description": "AWS ApiKey scheme (x-api-key: \"{token}\")",
+                "name": "x-api-key",
+                "in": "header"
+            }
+        }
+    },
+    "security": [
+        {
+            "x-api-key": []
+        }
+    ]
+}

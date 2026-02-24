@@ -1,0 +1,54 @@
+{
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "actions": {
+      "Get_blob_metadata_using_path": {
+        "type": "ServiceProvider",
+        "inputs": {
+          "parameters": {
+            "containerName": "technician-app",
+            "blobName": "@triggerBody()?['BlobName']"
+          },
+          "serviceProviderConfiguration": {
+            "connectionName": "conn-swecommon-internal-blob",
+            "operationId": "getBlobMetadata",
+            "serviceProviderId": "/serviceProviders/AzureBlob"
+          }
+        },
+        "runAfter": {}
+      },
+      "Response": {
+        "type": "Response",
+        "kind": "Http",
+        "inputs": {
+          "statusCode": 200,
+          "body": "@body('Get_blob_metadata_using_path')"
+        },
+        "runAfter": {
+          "Get_blob_metadata_using_path": [
+            "SUCCEEDED"
+          ]
+        }
+      }
+    },
+    "contentVersion": "1.0.0.0",
+    "outputs": {},
+    "triggers": {
+      "manual": {
+        "type": "Request",
+        "kind": "Http",
+        "inputs": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "BlobName": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "kind": "Stateful"
+}
